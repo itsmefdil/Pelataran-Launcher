@@ -39,6 +39,8 @@ import kotlin.math.sin
  * single canvas instead of one view per icon. Only real app widgets are child views, and only
  * for the pages next to the visible one.
  */
+private val MONTHS = arrayOf("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember")
+
 class HomeView(private val act: HomeActivity) : ViewGroup(act) {
 
     class Hit(val item: Item?, val inDock: Boolean, val rect: RectF, val kind: Int)
@@ -469,8 +471,8 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
         text.textSize = dp(54f) * k
         c.drawText("%d:%02d".format(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE)), x, gridT + dp(54f) * k - todayScroll, text)
         text.textSize = dp(19f) * (if (todayCompact) 0.9f else 1f)
-        val week = arrayOf("星期日", "星期一", "星期二", "星期三", "星期四", "星期五", "星期六")[cal.get(Calendar.DAY_OF_WEEK) - 1]
-        c.drawText("${cal.get(Calendar.MONTH) + 1}月${cal.get(Calendar.DAY_OF_MONTH)}日 $week", x + dp(2f), gridT + dp(86f) * k - todayScroll, text)
+        val week = arrayOf("Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu")[cal.get(Calendar.DAY_OF_WEEK) - 1]
+        c.drawText("$week, ${cal.get(Calendar.DAY_OF_MONTH)} ${MONTHS[cal.get(Calendar.MONTH)]}", x + dp(2f), gridT + dp(86f) * k - todayScroll, text)
         text.clearShadowLayer()
         text.typeface = Typeface.DEFAULT
 
@@ -493,7 +495,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             Glass.draw(c, tmp, dp(17f), 0x40FFFFFF, 255, ox, 0f)
             text.textSize = dp(15f)
             text.textAlign = Paint.Align.CENTER
-            c.drawText("编辑", tmp.centerX(), tmp.centerY() + dp(5.2f), text)
+            c.drawText("Edit", tmp.centerX(), tmp.centerY() + dp(5.2f), text)
         }
     }
 
@@ -678,7 +680,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             }
             K_CAL -> {
                 text.textAlign = Paint.Align.LEFT
-                val week = arrayOf("周日", "周一", "周二", "周三", "周四", "周五", "周六")[cal.get(Calendar.DAY_OF_WEEK) - 1]
+                val week = arrayOf("Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu")[cal.get(Calendar.DAY_OF_WEEK) - 1]
                 text.color = 0xFFFF6B5E.toInt()
                 text.textSize = dp(13f)
                 text.isFakeBoldText = true
@@ -690,7 +692,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
                 c.drawText(cal.get(Calendar.DAY_OF_MONTH).toString(), r.left + dp(16f), r.top + r.height() * 0.62f, text)
                 text.textSize = dp(13f)
                 text.color = 0xCCFFFFFF.toInt()
-                c.drawText("${cal.get(Calendar.YEAR)} 年 ${cal.get(Calendar.MONTH) + 1} 月", r.left + dp(18f), r.bottom - dp(18f), text)
+                c.drawText("${MONTHS[cal.get(Calendar.MONTH)]} ${cal.get(Calendar.YEAR)}", r.left + dp(18f), r.bottom - dp(18f), text)
             }
             K_BATT -> {
                 val bi = act.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -712,7 +714,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
                 c.drawText("$lv%", cx, cy + dp(7f), text)
                 text.textSize = dp(13f)
                 text.color = 0xCCFFFFFF.toInt()
-                c.drawText(if (charging) "正在充电" else "电池", cx, r.bottom - dp(16f), text)
+                c.drawText(if (charging) "Mengisi daya" else "Baterai", cx, r.bottom - dp(16f), text)
             }
         }
     }
@@ -826,7 +828,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
         text.color = Color.WHITE
         text.textAlign = Paint.Align.CENTER
         text.textSize = dp(17f)
-        c.drawText("完成", doneRect.centerX(), doneRect.centerY() + dp(5.3f), text)
+        c.drawText("Selesai", doneRect.centerX(), doneRect.centerY() + dp(5.3f), text)
         text.textSize = dp(24f)
         c.drawText("+", addRect.centerX(), addRect.centerY() + dp(8f), text)
     }
@@ -1197,7 +1199,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             else if (t is Item.App) {
                 for (p in layoutModel.pages) {
                     val i = p.indexOf(t)
-                    if (i >= 0) p[i] = Item.Folder("文件夹", arrayListOf(t.key, it.key))
+                    if (i >= 0) p[i] = Item.Folder("Folder", arrayListOf(t.key, it.key))
                 }
             }
         }

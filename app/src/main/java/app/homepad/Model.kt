@@ -54,7 +54,7 @@ object Apps {
                 val cn = info.componentName
                 if (cn.packageName == c.packageName) continue
                 val key = "${cn.flattenToShortString()}#$serial"
-                val label = info.label.toString() + if (user == me) "" else " · 分身"
+                val label = info.label.toString() + if (user == me) "" else " · Klon"
                 out[key] = AppInfo(key, label, info)
             }
         }
@@ -124,22 +124,22 @@ object Apps {
     }
 
     private val hand = mapOf(
-        "社交" to listOf("com.tencent.mm", "com.tencent.mobileqq", "com.twitter.android", "com.instagram", "org.telegram", "com.xingin.xhs", "com.tencent.weread"),
-        "影音娱乐" to listOf("tv.danmaku.bili", "com.google.android.youtube", "com.facebook.aura", "com.netease.party", "com.zui.gallery", "com.zui.camera", "com.zui.recorder"),
-        "效率" to listOf("ai.x.grok", "com.google.android.apps.bard", "com.openai.chatgpt", "com.larksuite", "cn.wps", "com.google.android.gm", "com.zui.calendar", "com.zui.notes"),
-        "开发与远程" to listOf("com.server.auditor", "com.netease.uuremote", "com.orbitlink", "com.android.virtualization"),
-        "实用工具" to listOf("com.zui.", "com.xiaomi.smarthome", "com.eg.android", "app.weatherpad", "com.google.android.apps.authenticator2", "com.tencent.wetype", "com.android.settings", "com.android.vending", "com.google.android.googlequicksearchbox", "com.android.chrome"),
+        "Sosial" to listOf("com.whatsapp", "com.Slack", "com.microsoft.teams", "com.tencent.mm", "com.tencent.mobileqq", "com.twitter.android", "com.instagram", "org.telegram", "com.xingin.xhs", "com.tencent.weread"),
+        "Hiburan" to listOf("app.mihon", "org.readera", "com.google.android.apps.youtube", "com.google.android.apps.photos", "com.google.android.apps.books", "tv.danmaku.bili", "com.google.android.youtube", "com.facebook.aura", "com.netease.party", "com.zui.gallery", "com.zui.camera", "com.zui.recorder"),
+        "Produktivitas" to listOf("com.google.android.apps.docs", "com.google.android.keep", "com.google.android.calendar", "com.aige.hipaint", "com.myscript", "ai.x.grok", "com.google.android.apps.bard", "com.openai.chatgpt", "com.larksuite", "cn.wps", "com.google.android.gm", "com.zui.calendar", "com.zui.notes"),
+        "Pengembangan" to listOf("com.termux", "com.termimus", "com.zerotier", "com.server.auditor", "com.netease.uuremote", "com.orbitlink", "com.android.virtualization"),
+        "Utilitas" to listOf("com.zui.", "com.xiaomi.smarthome", "com.eg.android", "app.weatherpad", "com.google.android.apps.authenticator2", "com.tencent.wetype", "com.android.settings", "com.android.vending", "com.google.android.googlequicksearchbox", "com.android.chrome"),
     )
 
     /** Ordered category name to apps, in the fixed order the library shows them. */
     fun categories(): List<Pair<String, List<AppInfo>>> {
         val out = LinkedHashMap<String, MutableList<AppInfo>>()
         hand.keys.forEach { out[it] = ArrayList() }
-        out["游戏"] = ArrayList()
-        out["其他"] = ArrayList()
+        out["Game"] = ArrayList()
+        out["Lainnya"] = ArrayList()
         for (a in map.values.sortedBy { it.label }) {
             val name = hand.entries.firstOrNull { e -> e.value.any { a.pkg.startsWith(it) } }?.key
-                ?: if (a.info.applicationInfo.category == ApplicationInfo.CATEGORY_GAME) "游戏" else "其他"
+                ?: if (a.info.applicationInfo.category == ApplicationInfo.CATEGORY_GAME) "Game" else "Lainnya"
             out.getValue(name).add(a)
         }
         return out.filter { it.value.isNotEmpty() }.map { it.key to it.value }
@@ -292,18 +292,18 @@ class Layout(val pages: MutableList<MutableList<Item>>, val dock: MutableList<It
             null
         }
 
-        private val seedDock = listOf("com.tencent.mm", "com.server.auditor.ssh.client", "com.android.chrome", "com.netease.uuremote")
+        private val seedDock = listOf("com.android.chrome", "com.whatsapp", "com.google.android.gm", "com.google.android.youtube")
         private val seedApps = listOf(
             "com.eg.android.AlipayGphone", "com.tencent.mobileqq", "com.xingin.xhs", "com.zui.gallery",
-            "com.zui.camera", "com.zui.calendar", "app.weatherpad", "com.android.settings",
+            "com.zui.camera", "com.google.android.calendar", "com.zui.notes", "com.google.android.apps.photos", "com.android.vending", "com.android.settings",
         )
         private val seedFolders = linkedMapOf(
-            "社交" to listOf("com.tencent.weread", "tv.danmaku.bili", "com.twitter.android", "com.instagram.android", "com.instagram.barcelona", "org.telegram.messenger"),
-            "影音" to listOf("com.google.android.youtube", "com.netease.party", "com.facebook.aura"),
-            "远程" to listOf("com.netease.uuremote", "com.orbitlink.android", "com.android.virtualization.terminal"),
-            "工作" to listOf("ai.x.grok", "com.google.android.apps.bard", "com.openai.chatgpt", "com.larksuite.suite", "cn.wps.moffice_eng"),
-            "工具" to listOf("com.zui.calculator", "com.zui.contacts", "com.zui.notes", "com.zui.safecenter", "com.zui.filemanager", "com.zui.recorder", "com.zui.deskclock", "com.tencent.wetype", "com.google.android.apps.authenticator2", "com.xiaomi.smarthome"),
-            "联想" to listOf("com.lenovo.legionzone", "com.lenovo.xbb", "com.lenovo.hybridworkspace", "com.motorola.mobiledesktop"),
+            "Sosial" to listOf("com.tencent.weread", "tv.danmaku.bili", "com.twitter.android", "com.instagram.android", "com.instagram.barcelona", "org.telegram.messenger"),
+            "Hiburan" to listOf("com.google.android.youtube", "com.netease.party", "com.facebook.aura"),
+            "Remote" to listOf("com.netease.uuremote", "com.orbitlink.android", "com.android.virtualization.terminal"),
+            "Kerja" to listOf("com.google.android.apps.docs", "com.google.android.keep", "com.google.android.calendar", "com.aige.hipaint", "com.myscript", "ai.x.grok", "com.google.android.apps.bard", "com.openai.chatgpt", "com.larksuite.suite", "cn.wps.moffice_eng"),
+            "Alat" to listOf("com.zui.calculator", "com.zui.contacts", "com.zui.notes", "com.zui.safecenter", "com.zui.filemanager", "com.zui.recorder", "com.zui.deskclock", "com.tencent.wetype", "com.google.android.apps.authenticator2", "com.xiaomi.smarthome"),
+            "Lenovo" to listOf("com.lenovo.legionzone", "com.lenovo.xbb", "com.lenovo.hybridworkspace", "com.motorola.mobiledesktop"),
             "Google" to listOf("com.google.android.gm", "com.google.android.googlequicksearchbox", "com.android.vending"),
             "Root" to listOf("com.reveny.nativecheck", "io.github.vvb2060.keyattestation", "com.byxiaorun.detector"),
         )

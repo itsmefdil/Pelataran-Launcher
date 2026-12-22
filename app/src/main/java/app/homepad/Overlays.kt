@@ -189,7 +189,7 @@ class FolderView(act: HomeActivity, folder: Item.Folder?, fixed: Pair<String, Li
             imeOptions = EditorInfo.IME_ACTION_DONE
             setSingleLine()
             addTextChangedListener(object : TextWatcher {
-                override fun afterTextChanged(s: Editable) { folder.name = s.toString().ifBlank { "文件夹" }; act.home.invalidate(); act.persist() }
+                override fun afterTextChanged(s: Editable) { folder.name = s.toString().ifBlank { "Folder" }; act.home.invalidate(); act.persist() }
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, d: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, d: Int) {}
             })
@@ -387,9 +387,9 @@ class MenuView(act: HomeActivity, private val item: Item, private val r: RectF) 
             })
         }
         val first = rows.size
-        rows.add(MenuRow("编辑主屏幕", Glyph(G_EDIT, ink, g), false, first > 0) { act.home.startJiggle() })
-        if (app != null) rows.add(MenuRow("应用信息", Glyph(G_INFO, ink, g), false, false) { act.appInfoScreen(app) })
-        val gone = if (item is Item.Widget) "移除小组件" else if (item is Item.Folder) "解散文件夹" else "移除 App"
+        rows.add(MenuRow("Edit Layar Utama", Glyph(G_EDIT, ink, g), false, first > 0) { act.home.startJiggle() })
+        if (app != null) rows.add(MenuRow("Info Aplikasi", Glyph(G_INFO, ink, g), false, false) { act.appInfoScreen(app) })
+        val gone = if (item is Item.Widget) "Hapus Widget" else if (item is Item.Folder) "Bubarkan Folder" else "Hapus Aplikasi"
         rows.add(MenuRow(gone, Glyph(G_REMOVE, red, g), true, false) { act.confirmRemove(item) })
 
         val list = MenuList(act, rows, dark)
@@ -433,10 +433,10 @@ class ConfirmView(act: HomeActivity, item: Item) : Backdrop(act) {
         val name = when (item) {
             is Item.App -> Apps.map[item.key]?.label ?: "App"
             is Item.Folder -> item.name
-            else -> "小组件"
+            else -> "Widget"
         }
         panel.addView(TextView(c).apply {
-            text = "移除“$name”？"
+            text = "Hapus “$name”?"
             textSize = 17f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
@@ -452,10 +452,10 @@ class ConfirmView(act: HomeActivity, item: Item) : Backdrop(act) {
             setOnClickListener { act.closeOverlay(); go() }
         })
         if (item is Item.App) {
-            btn("卸载 App", 0xFFFF453A.toInt()) { act.removeItem(item, true) }
-            btn("从主屏幕移除", Color.WHITE) { act.removeItem(item, false) }
-        } else btn("移除", 0xFFFF453A.toInt()) { act.removeItem(item, false) }
-        btn("取消", 0xFF64D2FF.toInt()) {}
+            btn("Copot Aplikasi", 0xFFFF453A.toInt()) { act.removeItem(item, true) }
+            btn("Hapus dari Layar Utama", Color.WHITE) { act.removeItem(item, false) }
+        } else btn("Hapus", 0xFFFF453A.toInt()) { act.removeItem(item, false) }
+        btn("Batal", 0xFF64D2FF.toInt()) {}
         addView(panel, LayoutParams(c.px(300f).toInt(), -2, Gravity.CENTER))
     }
 }
@@ -478,7 +478,7 @@ private fun searchField(c: Context, hint: String) = EditText(c).apply {
 class SpotlightView(act: HomeActivity) : Backdrop(act) {
     init {
         val c = act
-        val field = searchField(c, "搜索")
+        val field = searchField(c, "Cari")
         val top = act.home.insetTop + c.px(70f).toInt()
         val w = min(c.px(640f).toInt(), resources.displayMetrics.widthPixels - c.px(32f).toInt())
         val grid = IconGrid(act.home, 6, { a, r ->
@@ -535,7 +535,7 @@ class SpotlightView(act: HomeActivity) : Backdrop(act) {
 @SuppressLint("ViewConstructor")
 class LibraryView(private val act: HomeActivity) : FrameLayout(act) {
     private val cats = Frequent.top.let { top ->
-        if (top.isEmpty()) Apps.categories() else listOf("高频" to top) + Apps.categories()
+        if (top.isEmpty()) Apps.categories() else listOf("Sering Dipakai" to top) + Apps.categories()
     }
     private val tiles = Tiles()
     private val results = IconGrid(act.home, 6, { a, r -> act.launch(a, r) })
@@ -544,7 +544,7 @@ class LibraryView(private val act: HomeActivity) : FrameLayout(act) {
 
     init {
         val c = act
-        val field = searchField(c, "资源库")
+        val field = searchField(c, "Perpustakaan App")
         val box = GlassPanel(c, c.px(22f), 0x40FFFFFF).apply { addView(field) }
         val top = act.home.insetTop + c.px(14f).toInt()
         val w = min(c.px(520f).toInt(), resources.displayMetrics.widthPixels - c.px(32f).toInt())
@@ -665,10 +665,10 @@ class GalleryView(act: HomeActivity) : Backdrop(act) {
             setPadding(c.px(4f).toInt(), c.px(11f).toInt(), 0, c.px(11f).toInt())
             setOnClickListener { go() }
         })
-        head("内置")
-        row("时钟") { act.addBuiltin(K_CLOCK) }
-        row("日历") { act.addBuiltin(K_CAL) }
-        row("电池") { act.addBuiltin(K_BATT) }
+        head("Bawaan")
+        row("Jam") { act.addBuiltin(K_CLOCK) }
+        row("Kalender") { act.addBuiltin(K_CAL) }
+        row("Baterai") { act.addBuiltin(K_BATT) }
         val pm = c.packageManager
         val providers = AppWidgetManager.getInstance(c).installedProviders.groupBy { it.provider.packageName }
         for ((pkg, ps) in providers.toSortedMap()) {
@@ -684,7 +684,7 @@ class GalleryView(act: HomeActivity) : Backdrop(act) {
             isClickable = true
             setPadding(c.px(22f).toInt(), c.px(12f).toInt(), c.px(22f).toInt(), c.px(12f).toInt())
             addView(TextView(c).apply {
-                text = "添加小组件"
+                text = "Tambah Widget"
                 textSize = 34f
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 setTextColor(Color.WHITE)
