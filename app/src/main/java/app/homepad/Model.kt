@@ -197,6 +197,9 @@ sealed class Item {
     class Widget(val kind: String, var id: Int, var sx: Int, var sy: Int) : Item()
 }
 
+/** Cells of the smaller of the two orientations (10 x 5 in landscape, 7 x 8 in portrait). */
+const val PAGE_CELLS = 50
+
 const val K_CLOCK = "clock"
 const val K_CAL = "calendar"
 const val K_BATT = "battery"
@@ -235,6 +238,22 @@ class Layout(val pages: MutableList<MutableList<Item>>, val dock: MutableList<It
         for (k in apps.keys) if (k !in have && k !in removed) {
             if (pages.size < 2) pages.add(ArrayList())
             pages.last().add(Item.App(k))
+        }
+        // A page draws only what fits its grid, so anything beyond that moves on to the next page.
+        var n = 1
+        while (n < pages.size) {
+            var cells = 0
+            val cut = pages[n].indexOfFirst { i ->
+                cells += if (i is Item.Widget) i.sx * i.sy else 1
+                cells > PAGE_CELLS
+            }
+            if (cut > 0) {
+                val rest = pages[n].subList(cut, pages[n].size)
+                val moved = ArrayList(rest)
+                rest.clear()
+                if (n + 1 < pages.size) pages[n + 1].addAll(0, moved) else pages.add(moved)
+            }
+            n++
         }
     }
 

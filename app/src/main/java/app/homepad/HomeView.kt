@@ -173,14 +173,15 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
     fun metrics() {
         if (width == 0) return
         val land = width > height
-        cols = if (land) 6 else 5
-        rows = if (land) 5 else 6
+        cols = if (land) 10 else 7
+        rows = if (land) 5 else 8
         val side = dp(if (land) 60f else 30f)
-        gridL = side
-        cellW = (width - side * 2) / cols
+        // Icons keep a fixed, close spacing and the grid is centred, instead of stretching to the edges.
+        cellW = min((width - side * 2) / cols, dp(120f))
+        gridL = (width - cellW * cols) / 2
         gridT = insetTop + dp(18f)
         val dockTop = height - insetBottom - dockH - dp(4f)
-        cellH = (dockTop - dp(28f) - gridT) / rows
+        cellH = min((dockTop - dp(28f) - gridT) / rows, dp(122f))
         todayMetrics()
         Glass.screenW = width
         Glass.screenH = height
