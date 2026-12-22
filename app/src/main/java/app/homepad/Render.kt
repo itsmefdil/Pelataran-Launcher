@@ -275,12 +275,11 @@ object Glass {
     }
 }
 
-/** Counts live in memory only and content is never stored; new arrivals are handed to [Speaker]. */
+/** Counts live in memory only and content is never stored. */
 class BadgeService : NotificationListenerService() {
     override fun onListenerConnected() = refresh()
     override fun onNotificationPosted(n: StatusBarNotification?, map: RankingMap?) {
         refresh()
-        if (n != null) try { Speaker.posted(this, n, map) } catch (_: Exception) {}
     }
     override fun onNotificationRemoved(n: StatusBarNotification?) = refresh()
     override fun onNotificationRankingUpdate(map: RankingMap?) = refresh()
