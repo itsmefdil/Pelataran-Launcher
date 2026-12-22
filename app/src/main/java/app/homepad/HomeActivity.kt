@@ -134,6 +134,7 @@ class HomeActivity : Activity() {
         host.stopListening()
         clearZoom()
         stopped = true
+        home.dropLibrary()
         Icons.shrink()
         Icons.release()
     }
@@ -167,7 +168,13 @@ class HomeActivity : Activity() {
             } catch (_: Exception) {
                 emptyList()
             }
-            Bg.ui { home.recents = out; home.reflow() }
+            Bg.ui {
+                home.recents = out
+                home.reflow()
+                // The library's Frequent group comes from the same data, so one built earlier is out of date.
+                home.dropLibrary()
+                home.syncWidgets()
+            }
         }
     }
 

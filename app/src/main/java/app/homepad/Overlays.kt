@@ -32,11 +32,13 @@ private fun Context.px(v: Float) = v * resources.displayMetrics.density
 open class GlassPanel(c: Context, private val radius: Float, private val tint: Int) : LinearLayout(c) {
     private val r = RectF()
     private val at = IntArray(2)
+    /** How far a sliding parent currently is from its resting place; the glass is drawn for the latter. */
+    var slide: () -> Float = { 0f }
     init { setWillNotDraw(false); orientation = VERTICAL }
     override fun onDraw(cv: Canvas) {
         getLocationOnScreen(at)
         r.set(0f, 0f, width.toFloat(), height.toFloat())
-        Glass.draw(cv, r, radius, tint, 255, at[0].toFloat(), at[1].toFloat())
+        Glass.draw(cv, r, radius, tint, 255, at[0] - slide(), at[1].toFloat())
     }
 }
 
@@ -553,7 +555,9 @@ class LibraryView(private val act: HomeActivity) : FrameLayout(act) {
     init {
         val c = act
         val field = searchField(c, "App Library")
-        val box = GlassPanel(c, c.px(22f), 0x40FFFFFF).apply { addView(field) }
+        val box = GlassPanel(c, c.px(22f), 0x40FFFFFF).apply { addView(field); slide = { this@LibraryView.translationX } }
+        // Icons load in the background, so ask for them before the first swipe shows them.
+        for (cat in cats) for (a in cat.second.take(7)) Icons.get(a)
         val top = act.home.insetTop + c.px(14f).toInt()
         val w = min(c.px(520f).toInt(), resources.displayMetrics.widthPixels - c.px(32f).toInt())
         addView(box, LayoutParams(w, -2, Gravity.CENTER_HORIZONTAL).apply { topMargin = top })
@@ -633,7 +637,7 @@ class LibraryView(private val act: HomeActivity) : FrameLayout(act) {
                 val x = (i % perRow) * (s + pad)
                 val y = (i / perRow) * (s + labelH + pad)
                 r.set(x, y, x + s, y + s)
-                Glass.draw(c, r, context.px(26f), 0x38FFFFFF, 255, at[0].toFloat(), at[1].toFloat())
+                Glass.draw(c, r, context.px(26f), 0x38FFFFFF, 255, at[0] - this@LibraryView.translationX, at[1].toFloat())
                 val list = cat.second
                 for (n in 0 until min(4, list.size)) {
                     val ix = x + g + (n % 2) * (big + g)

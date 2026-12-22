@@ -80,6 +80,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
     val page get() = if (width == 0) 1 else (scroll / width).roundToInt()
     private var settle: ValueAnimator? = null
     private var settleTarget = 1
+    private var settling = false
 
     var jiggle = false
         private set
@@ -163,7 +164,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         // A page turn in flight still aims at the old width, so land on its target instead.
-        val p = if (settle?.isRunning == true) settleTarget else if (ow > 0) (scroll / ow).roundToInt() else 1
+        val p = if (settling) settleTarget else if (ow > 0) (scroll / ow).roundToInt() else 1
         settle?.cancel()
         // The library is sized at creation, so a rotation has to rebuild it.
         library?.let { removeView(it); library = null }
@@ -400,7 +401,19 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             // Behind the today column the first page is drawn blurred, widgets included; see drawBehind.
             v.visibility = if (p == 1 && today > 0f) INVISIBLE else VISIBLE
         }
-        library?.translationX = libIndex * width - scroll
+        library?.let {
+            it.translationX = libIndex * width - scroll
+            it.visibility = if (it.translationX < width) VISIBLE else INVISIBLE
+        }
+    }
+
+    /** How far the App Library has come in, 0 to 1. */
+    private val libFrac get() = if (width == 0) 0f else (scroll / width - (libIndex - 1)).coerceIn(0f, 1f)
+
+    /** Forgets a library waiting out of sight, so the next one is built from current apps. */
+    fun dropLibrary() {
+        if (libFrac > 0f || settling) return
+        library?.let { removeView(it); library = null }
     }
 
     /** Keeps widget views only for pages next to the visible one, so far pages cost nothing. */
@@ -427,13 +440,16 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             val e = iter.next()
             if (e.key !in live) { removeView(e.value); iter.remove() }
         }
-        val nearLib = scroll > (libIndex - 1) * width + 1
-        if (nearLib && library == null) {
+        // Building it takes longer than a frame, so that happens while its neighbour page rests, not mid-swipe.
+        val last = (libIndex - 1) * width
+        val need = libFrac > 0f || settling && settleTarget == libIndex
+        val rest = !settling && mode != Mode.SCROLL && scroll > last - 1
+        if ((need || rest) && library == null) {
             library = LibraryView(act).also {
                 it.layoutParams = LayoutParams(width, height)
                 addView(it)
             }
-        } else if (!nearLib && library != null) {
+        } else if (!need && scroll < last - width / 2 && library != null) {
             removeView(library)
             library = null
         }
@@ -464,6 +480,11 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             Glass.draw(c, tmp, 0f, 0x30000000, (t * 170).toInt(), border = false)
             layoutModel.pages.getOrNull(0)?.let { drawPage(c, 0, it, ox(0)) }
             return
+        }
+        val lib = libFrac
+        if (lib > 0f) {
+            // The wallpaper goes out of focus as the library comes in.
+            Glass.backdrop(c, (lib * lib * (3 - 2 * lib) * Glass.veil).toInt())
         }
         val first = (scroll / w).toInt()
         for (p in first..first + 1) {
@@ -888,18 +909,14 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
     override fun dispatchDraw(c: Canvas) {
         super.dispatchDraw(c)
         val w = width.toFloat()
-        val libFrac = ((scroll - (libIndex - 1) * w) / w).coerceIn(0f, 1f)
-        val a = ((1 - libFrac) * 255).toInt()
-        when {
-            a >= 255 -> { drawDock(c); drawDots(c) }
-            a > 0 -> {
-                // Only while sliding to the library, and only as tall as the dock: a full-screen
-                // layer here costs a screen-sized GPU buffer.
-                c.saveLayerAlpha(0f, dockRect.top - dp(24f), w, height.toFloat(), a)
-                drawDock(c)
-                drawDots(c)
-                c.restore()
-            }
+        val lib = libFrac
+        if (lib < 1f) {
+            // The dock sinks out of view as the library comes in; moving it needs no offscreen layer.
+            val s = c.save()
+            c.translate(0f, lib * (height - dockRect.top + dp(24f)))
+            drawDock(c)
+            drawDots(c)
+            c.restoreToCount(s)
         }
         if (jiggle) {
             for ((p, list) in layoutModel.pages.withIndex()) {
@@ -1102,7 +1119,11 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
                             jiggle && h?.item != null && h.kind == 0 -> startDrag(h, x, y)
                             jiggle && h?.kind == 4 -> { sizeX = h.rect.left; sizeY = h.rect.top; mode = Mode.RESIZE }
                             abs(dx) > abs(dy) && dockMaxOff > 0f && page < libIndex && dockRect.contains(downX, downY) -> mode = Mode.DOCK
-                            abs(dx) > abs(dy) -> mode = Mode.SCROLL
+                            abs(dx) > abs(dy) -> {
+                                // Start from here, or the page would jump by the distance it took to notice the swipe.
+                                downX += if (dx > 0) slop else -slop
+                                mode = Mode.SCROLL
+                            }
                             // On the today page a vertical drag scrolls the column; pulling down
                             // at its top still opens search.
                             page == 0 && todayMax > 0f && (dy < 0 || todayScroll > 0f) &&
@@ -1113,7 +1134,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
                     }
                     Mode.SCROLL -> {
                         val max = libIndex * width.toFloat()
-                        var t = page0 - dx
+                        var t = page0 - (x - downX)
                         if (t < 0) t /= 3
                         if (t > max) t = max + (t - max) / 3
                         scroll = t
@@ -1158,7 +1179,8 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
                             v > dp(350f) -> (page0 / width).roundToInt() - 1
                             else -> page
                         }
-                        snapTo(target.coerceIn(0, libIndex))
+                        val free = scroll >= 0f && scroll <= libIndex * width
+                        snapTo(target.coerceIn(0, libIndex), speed = if (free) -v else -v / 3)
                     }
                     Mode.DOCK -> {
                         vt?.addMovement(e)
@@ -1184,6 +1206,8 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
                     else -> {}
                 }
                 mode = Mode.IDLE
+                // A touch that stopped a page turn without swiping still has to let it finish.
+                if (!settling && width > 0 && abs(scroll - page * width) > 0.5f) snapTo(page)
                 vt?.recycle()
                 vt = null
             }
@@ -1219,26 +1243,31 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
         }
     }
 
-    fun snapTo(p: Int, fast: Boolean = false) {
+    /** [speed] is how fast the pages are already moving, in px/s of [scroll]. */
+    fun snapTo(p: Int, fast: Boolean = false, speed: Float = 0f) {
         settle?.cancel()
         settleTarget = p
-        val from = scroll
-        val to = (p * width).toFloat()
+        settling = true
+        val g = Glide(scroll, (p * width).toFloat(), speed, if (fast) 0.28f else 0.40f)
         settle = ValueAnimator.ofFloat(0f, 1f).apply {
-            val sp = Spring(1f, if (fast) 0.26f else 0.36f)
-            duration = sp.millis
-            interpolator = sp
+            duration = g.millis
+            interpolator = android.view.animation.LinearInterpolator()
             addUpdateListener {
-                scroll = from + (to - from) * (it.animatedValue as Float)
+                scroll = g.at(it.animatedFraction)
                 placeChildren()
                 invalidate()
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
-                override fun onAnimationEnd(a: android.animation.Animator) = syncWidgets()
+                private var cut = false
+                override fun onAnimationCancel(a: android.animation.Animator) { cut = true }
+                override fun onAnimationEnd(a: android.animation.Animator) {
+                    settling = false
+                    if (!cut) syncWidgets()
+                }
             })
-            start()
         }
         syncWidgets()
+        settle?.start()
     }
 
     fun startJiggle() {
@@ -1412,6 +1441,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
     fun refreshAll() {
         layoutModel.reconcile(Apps.map)
         reflow()
+        dropLibrary()
         syncWidgets()
     }
 

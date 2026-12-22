@@ -201,6 +201,21 @@ object Glass {
         }
     }
 
+    private val dim = android.graphics.LightingColorFilter(0xFFCFCFCF.toInt(), 0)
+
+    /** The frosted wallpaper over the whole canvas, darkened in the same pass: two would cost the GPU a full screen more. */
+    fun backdrop(c: Canvas, alpha: Int) {
+        val b = bmp ?: return c.drawColor((alpha * 0x50 / 255) shl 24)
+        val s = max(screenW.toFloat() / b.width, screenH.toFloat() / b.height)
+        m.setScale(s, s)
+        m.postTranslate((screenW - b.width * s) / 2, (screenH - b.height * s) / 2)
+        p.alpha = alpha
+        p.shader = null
+        p.colorFilter = dim
+        c.drawBitmap(b, m, p)
+        p.colorFilter = null
+    }
+
     fun load(ctx: Context, done: () -> Unit) {
         val app = ctx.applicationContext
         Bg.run {

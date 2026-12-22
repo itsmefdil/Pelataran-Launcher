@@ -41,6 +41,24 @@ class Spring(private val damping: Float = 1f, response: Float = 0.36f) : TimeInt
 }
 
 /**
+ * A page settling on its place, carrying on at the speed the finger left it with ([speed] in px/s).
+ * It never overshoots, and it runs until the rest is under a pixel, so the end cannot be seen.
+ */
+class Glide(private val from: Float, private val to: Float, speed: Float, response: Float) {
+    private val w = (2 * PI / response).toFloat()
+    private val a = from - to
+    // Faster than this towards the target, a critically damped spring would shoot past it.
+    private val v = if (a < 0) min(speed, -w * a) else maxOf(speed, -w * a)
+    val millis = (11f / w * 1000).toLong()
+
+    fun at(f: Float): Float {
+        if (f >= 1f) return to
+        val t = f * millis / 1000f
+        return to + (a + (v + w * a) * t) * exp(-w * t)
+    }
+}
+
+/**
  * Rounded rectangles whose corners ease into the straight edges, the same curve the icons use.
  * A plain arc meets the edge with a visible kink at these sizes.
  */
