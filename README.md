@@ -4,6 +4,16 @@ An iPad-style home screen for Android tablets, written in plain Android Views an
 
 This is a fork of [biyan113/Tessera](https://github.com/biyan113/Tessera), which targets the 8.8-inch Lenovo Legion Y700. This fork adapts it to a larger tablet, the Lenovo Idea Tab, and translates the interface to English. It is not affiliated with Apple or Lenovo.
 
+## Screenshots
+
+![Home screen in landscape](docs/screenshots/landscape.jpg)
+
+| Home | Today | App Library | Search |
+|---|---|---|---|
+| ![Home screen in portrait](docs/screenshots/home.jpg) | ![Today page with widgets](docs/screenshots/today.jpg) | ![App Library](docs/screenshots/library.jpg) | ![Search](docs/screenshots/search.jpg) |
+
+Taken on the Lenovo Idea Tab. App icons and trademarks belong to their respective owners.
+
 ## Tested device
 
 | | |
