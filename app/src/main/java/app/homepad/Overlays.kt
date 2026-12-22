@@ -228,6 +228,7 @@ const val G_SEARCH = 0
 const val G_EDIT = 1
 const val G_INFO = 2
 const val G_REMOVE = 3
+const val G_SIZE = 4
 
 /** The few line symbols the launcher needs, drawn as strokes so no icon font or bitmap ships. */
 class Glyph(private val kind: Int, color: Int, private val size: Float) : android.graphics.drawable.Drawable() {
@@ -265,6 +266,10 @@ class Glyph(private val kind: Int, color: Int, private val size: Float) : androi
                 c.drawLine(cx, cy - 0.6f * u, cx, cy + 4.2f * u, p)
                 p.style = Paint.Style.FILL
                 c.drawCircle(cx, cy - 4.2f * u, 1.15f * u, p)
+            }
+            G_SIZE -> {
+                c.drawRoundRect(cx - 8.5f * u, cy - 8.5f * u, cx + 8.5f * u, cy + 8.5f * u, 4f * u, 4f * u, p)
+                c.drawRoundRect(cx - 4.8f * u, cy + 0.4f * u, cx - 0.4f * u, cy + 4.8f * u, 1.4f * u, 1.4f * u, p)
             }
             G_REMOVE -> {
                 c.drawCircle(cx, cy, 8.6f * u, p)
@@ -389,6 +394,9 @@ class MenuView(act: HomeActivity, private val item: Item, private val r: RectF) 
         val first = rows.size
         rows.add(MenuRow("Edit Home Screen", Glyph(G_EDIT, ink, g), false, first > 0) { act.home.startJiggle() })
         if (app != null) rows.add(MenuRow("App Info", Glyph(G_INFO, ink, g), false, false) { act.appInfoScreen(app) })
+        if (item is Item.Folder && item !in home.layoutModel.dock) for ((name, sx, sy) in listOf(Triple("Small Folder", 1, 1), Triple("Large Folder", 2, 2), Triple("Wide Folder", 4, 2))) {
+            if (item.sx != sx || item.sy != sy) rows.add(MenuRow(name, Glyph(G_SIZE, ink, g), false, false) { home.resizeFolder(item, sx, sy) })
+        }
         val gone = if (item is Item.Widget) "Remove Widget" else if (item is Item.Folder) "Ungroup Folder" else "Remove App"
         rows.add(MenuRow(gone, Glyph(G_REMOVE, red, g), true, false) { act.confirmRemove(item) })
 

@@ -203,7 +203,10 @@ object Frequent {
 
 sealed class Item {
     class App(val key: String) : Item()
-    class Folder(var name: String, val apps: MutableList<String>) : Item()
+    /** On a page a folder can span several cells, and then its icons open straight from the home screen. */
+    class Folder(var name: String, val apps: MutableList<String>, var sx: Int = 1, var sy: Int = 1) : Item() {
+        val big get() = sx * sy > 1
+    }
     class Widget(val kind: String, var id: Int, var sx: Int, var sy: Int) : Item()
 }
 
@@ -253,7 +256,7 @@ class Layout(val pages: MutableList<MutableList<Item>>, val dock: MutableList<It
         while (n < pages.size) {
             var cells = 0
             val cut = pages[n].indexOfFirst { i ->
-                cells += if (i is Item.Widget) i.sx * i.sy else 1
+                cells += when (i) { is Item.Widget -> i.sx * i.sy; is Item.Folder -> i.sx * i.sy; else -> 1 }
                 cells > PAGE_CELLS
             }
             if (cut > 0) {
@@ -283,7 +286,7 @@ class Layout(val pages: MutableList<MutableList<Item>>, val dock: MutableList<It
             for (i in p) a.put(
                 when (i) {
                     is Item.App -> JSONObject().put("t", "a").put("k", i.key)
-                    is Item.Folder -> JSONObject().put("t", "f").put("n", i.name).put("a", JSONArray(i.apps))
+                    is Item.Folder -> JSONObject().put("t", "f").put("n", i.name).put("a", JSONArray(i.apps)).put("x", i.sx).put("y", i.sy)
                     is Item.Widget -> JSONObject().put("t", "w").put("kind", i.kind).put("id", i.id).put("x", i.sx).put("y", i.sy)
                 }
             )
@@ -315,7 +318,7 @@ class Layout(val pages: MutableList<MutableList<Item>>, val dock: MutableList<It
                     p.add(
                         when (o.getString("t")) {
                             "a" -> Item.App(o.getString("k"))
-                            "f" -> Item.Folder(o.getString("n"), strs(o.getJSONArray("a")))
+                            "f" -> Item.Folder(o.getString("n"), strs(o.getJSONArray("a")), o.optInt("x", 1), o.optInt("y", 1))
                             else -> Item.Widget(o.getString("kind"), o.getInt("id"), o.getInt("x"), o.getInt("y"))
                         }
                     )

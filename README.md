@@ -34,6 +34,7 @@ Taken on the Lenovo Idea Tab, with the location removed from the weather widget.
 - A first page in the style of recent iPadOS versions: weather, app suggestions, calendar, and battery widgets with apps and folders. In landscape the widgets fill the left side.
 - An App Suggestions widget with the apps you use most that are not already in the dock
 - A fuller dock: apps or folders, then recent apps (three in portrait, six in landscape) and the App Library
+- Resizable folders, up to 4 × 4 cells: touch and hold a folder and pick a size, or drag its corner while editing the home screen. Apps in a large folder open with one tap.
 - Glass panels with a light-catching edge
 - Icons that do not fit on a page, or no longer fit after a rotation, move to the next one. They used to disappear from the home screen.
 - The spoken notification reader is removed, because it needs a root helper

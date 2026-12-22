@@ -43,7 +43,8 @@ private val MONTHS = arrayOf("January", "February", "March", "April", "May", "Ju
 
 class HomeView(private val act: HomeActivity) : ViewGroup(act) {
 
-    class Hit(val item: Item?, val inDock: Boolean, val rect: RectF, val kind: Int)
+    /** [app] is the icon touched inside a large folder; [rect] is then still the folder's own. */
+    class Hit(val item: Item?, val inDock: Boolean, val rect: RectF, val kind: Int, val app: AppInfo? = null, val appRect: RectF? = null)
 
     private val d = resources.displayMetrics.density
     private fun dp(v: Float) = v * d
@@ -94,7 +95,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
     private var mergeSince = 0L
     private var edgeSince = 0L
 
-    private enum class Mode { IDLE, PRESS, SCROLL, DOCK, TODAY, PULL, MENU, DRAG, IGNORE }
+    private enum class Mode { IDLE, PRESS, SCROLL, DOCK, TODAY, PULL, MENU, DRAG, RESIZE, IGNORE }
     private var mode = Mode.IDLE
     private var downX = 0f
     private var downY = 0f
@@ -303,8 +304,8 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
         val out = IntArray(p.size * 2) { -1 }
         for ((n, it) in p.withIndex()) {
             if (today && it !is Item.Widget) continue
-            val sx = if (it !is Item.Widget) 1 else if (today) (if (it.sx > 2) 2 else 1) else min(it.sx, cols)
-            val sy = if (it !is Item.Widget) 1 else if (today) (if (it.sy > 2) 2 else 1) else min(it.sy, rows)
+            val sx = if (it is Item.Folder) min(it.sx, cols) else if (it !is Item.Widget) 1 else if (today) (if (it.sx > 2) 2 else 1) else min(it.sx, cols)
+            val sy = if (it is Item.Folder) min(it.sy, rows) else if (it !is Item.Widget) 1 else if (today) (if (it.sy > 2) 2 else 1) else min(it.sy, rows)
             // In landscape widgets stack down the left side, so the icons get the right.
             val stack = !today && it is Item.Widget && cols > rows
             val spanX = cols - sx + 1
@@ -396,6 +397,8 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             }
             v.translationX = ox(p) + tmp.left
             v.translationY = tmp.top
+            // Behind the today column the first page is drawn blurred, widgets included; see drawBehind.
+            v.visibility = if (p == 1 && today > 0f) INVISIBLE else VISIBLE
         }
         library?.translationX = libIndex * width - scroll
     }
@@ -448,7 +451,9 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             // The first page stays where it is and goes out of focus behind the widget column.
             layoutModel.pages.getOrNull(1)?.let { list ->
                 behind.setPosition(0, 0, w, height)
-                drawPage(behind.beginRecording(), 1, list, 0f)
+                val rc = behind.beginRecording()
+                drawPage(rc, 1, list, 0f)
+                drawBehind(rc, list)
                 behind.endRecording()
                 val r = t * dp(22f)
                 behind.setRenderEffect(if (r < 1f) null else RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP))
@@ -466,6 +471,19 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             val ox = ox(p)
             if (ox <= -w || ox >= w) continue
             drawPage(c, p, list, ox)
+        }
+    }
+
+    /** Widgets from other apps are child views, which would stay sharp on top, so they are painted into the blurred page. */
+    private fun drawBehind(c: Canvas, list: List<Item>) {
+        for (it in list) {
+            val v = widgetViews[it as? Item.Widget ?: continue] ?: continue
+            if (v.width == 0) continue
+            val s = c.save()
+            c.translate(v.translationX, v.translationY)
+            c.clipPath(Smooth.path(android.graphics.Path(), 0f, 0f, v.width.toFloat(), v.height.toFloat(), dp(24f)))
+            v.draw(c)
+            c.restoreToCount(s)
         }
     }
 
@@ -545,7 +563,11 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             val tx = gridL + f[i * 2] * cellW + (cellW - icon) / 2
             val ty = gridT + f[i * 2 + 1] * cellH + dp(6f)
             val pos = animated(it, tx, ty)
-            drawItem(c, it, pos[0] + ox, pos[1], i, true)
+            if (it is Item.Folder) {
+                folderRect(it, pos[0] + ox, pos[1], big)
+                if (it.big) drawBigFolder(c, it, big, i, true) else drawItem(c, it, pos[0] + ox, pos[1], i, true)
+                if (jiggle) handle(c, big)
+            } else drawItem(c, it, pos[0] + ox, pos[1], i, true)
         }
     }
 
@@ -587,11 +609,114 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
         c.restoreToCount(save)
     }
 
+    // ---- large folders ----
+
+    private val big = RectF()
+
+    /** A folder's outline when its first icon position is at [x], [y]; it lines up with the icons around it. */
+    private fun folderRect(f: Item.Folder, x: Float, y: Float, out: RectF) =
+        out.set(x, y, x + (min(f.sx, cols) - 1) * cellW + icon, y + (min(f.sy, rows) - 1) * cellH + icon)
+
+    /** Calls [each] with every app's place; when they do not all fit, the last place holds the rest, as null. */
+    private inline fun folderSlots(f: Item.Folder, r: RectF, each: (AppInfo?, RectF, Int) -> Unit) {
+        var nx = max(1, (r.width() / dp(66f)).roundToInt())
+        var ny = max(1, (r.height() / dp(66f)).roundToInt())
+        val side = { n: Int, m: Int -> min(icon, min(r.width() / (n * 1.2f), r.height() / (m * 1.2f))) }
+        // With few apps, the split that gives the largest icons fills the folder instead of leaving a gap.
+        if (f.apps.size < nx * ny) {
+            val rows = { n: Int -> (f.apps.size + n - 1) / n }
+            val best = (nx downTo 1).filter { rows(it) <= ny }.maxByOrNull { side(it, rows(it)) }
+            if (best != null) { nx = best; ny = rows(best) }
+        }
+        val s = side(nx, ny)
+        val gx = (r.width() - nx * s) / (nx + 1)
+        val gy = (r.height() - ny * s) / (ny + 1)
+        val fits = f.apps.size <= nx * ny
+        for (i in 0 until min(f.apps.size, nx * ny)) {
+            val x = r.left + gx + (i % nx) * (s + gx)
+            val y = r.top + gy + (i / nx) * (s + gy)
+            val rest = !fits && i == nx * ny - 1
+            each(if (rest) null else Apps.map[f.apps[i]] ?: continue, RectF(x, y, x + s, y + s), i)
+        }
+    }
+
+    private fun drawBigFolder(c: Canvas, f: Item.Folder, r: RectF, seed: Int, withLabel: Boolean) {
+        val save = c.save()
+        if (jiggle) {
+            val t = (System.currentTimeMillis() - jiggleStart) / 1000.0
+            c.rotate((sin(t * 15 + seed * 1.7) * 0.6).toFloat(), r.centerX(), r.centerY())
+        }
+        if (f === mergeTarget) c.scale(1.05f, 1.05f, r.centerX(), r.centerY())
+        Glass.draw(c, r, dp(22f), 0x46FFFFFF)
+        folderSlots(f, r) { a, s, i ->
+            if (a != null) {
+                drawIcon(c, a, s.left, s.top, s.width())
+                badge(c, BadgeService.of(a), s.right, s.top)
+            } else {
+                val m = s.width() * 0.46f
+                for (n in 0 until min(4, f.apps.size - i)) Apps.map[f.apps[i + n]]?.let {
+                    drawIcon(c, it, s.left + (n % 2) * (s.width() - m), s.top + (n / 2) * (s.height() - m), m)
+                }
+            }
+        }
+        if (withLabel) drawLabel(c, f.name, r.centerX(), r.bottom + dp(17f))
+        if (jiggle) minus(c, r.left, r.top)
+        c.restoreToCount(save)
+    }
+
+    /** The corner to drag for a new size, shown on folders while editing. */
+    private fun handle(c: Canvas, r: RectF) {
+        val a = dp(13f)
+        ring.color = 0xE6FFFFFF.toInt()
+        ring.strokeWidth = dp(4.5f)
+        tmp2.set(r.right + dp(5f) - a * 2, r.bottom + dp(5f) - a * 2, r.right + dp(5f), r.bottom + dp(5f))
+        c.drawArc(tmp2, 0f, 90f, false, ring)
+    }
+
+    fun resizeFolder(f: Item.Folder, sx: Int, sy: Int) {
+        f.sx = sx
+        f.sy = sy
+        val p = layoutModel.pages.indexOfFirst { f in it }
+        if (p > 0) {
+            // Icons an earlier, larger size pushed to the next page come back when there is room again.
+            val next = layoutModel.pages.getOrNull(p + 1)
+            if (next != null && pushedBy === f) for (i in pushed) if (next.remove(i)) layoutModel.pages[p].add(i)
+            val before = ArrayList(layoutModel.pages[p])
+            overflow(p)
+            pushed = before.filter { it !in layoutModel.pages[p] }
+            pushedBy = f
+        }
+        reflow()
+        act.persist()
+    }
+
+    private var pushed: List<Item> = emptyList()
+    private var pushedBy: Item.Folder? = null
+
+    private var sizeX = 0f
+    private var sizeY = 0f
+
+    private fun resizeTo(x: Float, y: Float) {
+        val f = press?.item as? Item.Folder ?: return
+        val sx = ((x - sizeX + cellW - icon) / cellW).roundToInt().coerceIn(1, min(4, cols))
+        val sy = ((y - sizeY + cellH - icon) / cellH).roundToInt().coerceIn(1, min(4, rows))
+        if (sx == f.sx && sy == f.sy) return
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        f.sx = sx
+        f.sy = sy
+        reflow()
+    }
+
     /** The pressed icon, redrawn sharp above the blurred home screen while its menu is open. */
     fun drawLifted(c: Canvas, it: Item, r: RectF) {
         val s = c.save()
-        c.scale(1.08f, 1.08f, r.centerX(), r.centerY())
-        drawItem(c, it, r.left, r.top, 0, false)
+        if (it is Item.Folder && (r.width() > icon * 1.5f || r.height() > icon * 1.5f)) {
+            c.scale(1.03f, 1.03f, r.centerX(), r.centerY())
+            drawBigFolder(c, it, r, 0, false)
+        } else {
+            c.scale(1.08f, 1.08f, r.centerX(), r.centerY())
+            drawItem(c, it, r.left, r.top, 0, false)
+        }
         c.restoreToCount(s)
     }
 
@@ -915,6 +1040,16 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             val ix = gridL + f[i * 2] * cellW + (cellW - icon) / 2
             val iy = gridT + f[i * 2 + 1] * cellH + dp(6f)
             if (jiggle && abs(x - ix) < dp(20f) && abs(y - iy) < dp(20f)) return Hit(it, false, RectF(ix, iy, ix + icon, iy + icon), 3)
+            if (it is Item.Folder) {
+                val r = RectF()
+                folderRect(it, ix, iy, r)
+                if (jiggle && abs(x - r.right) < dp(24f) && abs(y - r.bottom) < dp(24f)) return Hit(it, false, r, 4)
+                if (it.big) {
+                    if (x !in r.left..r.right || y !in r.top..r.bottom + dp(24f)) continue
+                    if (!jiggle) folderSlots(it, r) { a, s, _ -> if (a != null && s.contains(x, y)) return Hit(it, false, r, 0, a, s) }
+                    return Hit(it, false, r, 0)
+                }
+            }
             if (x in ix - dp(12f)..ix + icon + dp(12f) && y in iy - dp(6f)..iy + icon + dp(24f)) {
                 return Hit(it, false, RectF(ix, iy, ix + icon, iy + icon), 0)
             }
@@ -950,7 +1085,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
                 downY = y
                 mode = Mode.PRESS
                 press = hit(x, y)
-                pressDim = !jiggle && press != null && press?.item !is Item.Widget
+                pressDim = !jiggle && press != null && press?.item !is Item.Widget && (press?.item as? Item.Folder)?.let { it.big && press?.inDock == false } != true
                 if (pressDim) invalidate()
                 removeCallbacks(longPress)
                 if (page < libIndex && !dockTapOnly(press)) postDelayed(longPress, 380)
@@ -965,6 +1100,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
                         val h = press
                         when {
                             jiggle && h?.item != null && h.kind == 0 -> startDrag(h, x, y)
+                            jiggle && h?.kind == 4 -> { sizeX = h.rect.left; sizeY = h.rect.top; mode = Mode.RESIZE }
                             abs(dx) > abs(dy) && dockMaxOff > 0f && page < libIndex && dockRect.contains(downX, downY) -> mode = Mode.DOCK
                             abs(dx) > abs(dy) -> mode = Mode.SCROLL
                             // On the today page a vertical drag scrolls the column; pulling down
@@ -1003,6 +1139,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
                         press?.let { startDrag(it, x, y) }
                     }
                     Mode.DRAG -> dragMove(x, y)
+                    Mode.RESIZE -> resizeTo(x, y)
                     else -> {}
                 }
             }
@@ -1043,6 +1180,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
                         settleToday(vt?.yVelocity ?: 0f)
                     }
                     Mode.DRAG -> drop()
+                    Mode.RESIZE -> (press?.item as? Item.Folder)?.let { resizeFolder(it, it.sx, it.sy) }
                     else -> {}
                 }
                 mode = Mode.IDLE
@@ -1075,7 +1213,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             2 -> snapTo(libIndex)
             else -> when (val it = h.item) {
                 is Item.App -> Apps.map[it.key]?.let { a -> act.launch(a, h.rect) }
-                is Item.Folder -> act.openFolder(it, h.rect)
+                is Item.Folder -> if (h.app != null && h.appRect != null) act.launch(h.app, h.appRect) else act.openFolder(it, h.rect)
                 else -> {}
             }
         }
@@ -1202,11 +1340,14 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             if (p > 0 && it !is Item.Widget && list[i] is Item.Widget) continue
             val fx = f[i * 2]
             val fy = f[i * 2 + 1]
-            if (fx == cx && fy == cy) over = i
+            val o = list[i]
+            if (fx == cx && fy == cy || o is Item.Folder && cx in fx until fx + o.sx && cy in fy until fy + o.sy) over = i
+            // Hovering inside a large folder means dropping into it, not reordering around it.
+            if (over == i && o is Item.Folder && o.big && o !== it) { idx = i; break }
             if (fy > cy || (fy == cy && fx >= cx)) { idx = i; break }
         }
         val under = list.getOrNull(over)
-        val centered = under != null && abs(x - (left + (cx + .5f) * cellW)) < cellW * 0.27f
+        val centered = under != null && ((under as? Item.Folder)?.big == true || abs(x - (left + (cx + .5f) * cellW)) < cellW * 0.27f)
         if (it is Item.App && centered && under !== it && (under is Item.App || under is Item.Folder)) {
             if (mergeTarget !== under) { mergeTarget = under; mergeSince = now }
             invalidate()
