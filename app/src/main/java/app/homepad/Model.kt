@@ -54,7 +54,7 @@ object Apps {
                 val cn = info.componentName
                 if (cn.packageName == c.packageName) continue
                 val key = "${cn.flattenToShortString()}#$serial"
-                val label = info.label.toString() + if (user == me) "" else " · Klon"
+                val label = info.label.toString() + if (user == me) "" else " · Clone"
                 out[key] = AppInfo(key, label, info)
             }
         }
@@ -124,22 +124,22 @@ object Apps {
     }
 
     private val hand = mapOf(
-        "Sosial" to listOf("com.whatsapp", "com.Slack", "com.microsoft.teams", "com.tencent.mm", "com.tencent.mobileqq", "com.twitter.android", "com.instagram", "org.telegram", "com.xingin.xhs", "com.tencent.weread"),
-        "Hiburan" to listOf("app.mihon", "org.readera", "com.google.android.apps.youtube", "com.google.android.apps.photos", "com.google.android.apps.books", "tv.danmaku.bili", "com.google.android.youtube", "com.facebook.aura", "com.netease.party", "com.zui.gallery", "com.zui.camera", "com.zui.recorder"),
-        "Produktivitas" to listOf("com.google.android.apps.docs", "com.google.android.keep", "com.google.android.calendar", "com.aige.hipaint", "com.myscript", "ai.x.grok", "com.google.android.apps.bard", "com.openai.chatgpt", "com.larksuite", "cn.wps", "com.google.android.gm", "com.zui.calendar", "com.zui.notes"),
-        "Pengembangan" to listOf("com.termux", "com.termimus", "com.zerotier", "com.server.auditor", "com.netease.uuremote", "com.orbitlink", "com.android.virtualization"),
-        "Utilitas" to listOf("com.zui.", "com.xiaomi.smarthome", "com.eg.android", "app.weatherpad", "com.google.android.apps.authenticator2", "com.tencent.wetype", "com.android.settings", "com.android.vending", "com.google.android.googlequicksearchbox", "com.android.chrome"),
+        "Social" to listOf("com.whatsapp", "com.Slack", "com.microsoft.teams", "com.tencent.mm", "com.tencent.mobileqq", "com.twitter.android", "com.instagram", "org.telegram", "com.xingin.xhs", "com.tencent.weread"),
+        "Entertainment" to listOf("app.mihon", "org.readera", "com.google.android.apps.youtube", "com.google.android.apps.photos", "com.google.android.apps.books", "tv.danmaku.bili", "com.google.android.youtube", "com.facebook.aura", "com.netease.party", "com.zui.gallery", "com.zui.camera", "com.zui.recorder"),
+        "Productivity" to listOf("com.google.android.apps.docs", "com.google.android.keep", "com.google.android.calendar", "com.aige.hipaint", "com.myscript", "ai.x.grok", "com.google.android.apps.bard", "com.openai.chatgpt", "com.larksuite", "cn.wps", "com.google.android.gm", "com.zui.calendar", "com.zui.notes"),
+        "Development" to listOf("com.termux", "com.termimus", "com.zerotier", "com.server.auditor", "com.netease.uuremote", "com.orbitlink", "com.android.virtualization"),
+        "Utilities" to listOf("com.zui.", "com.xiaomi.smarthome", "com.eg.android", "app.weatherpad", "com.google.android.apps.authenticator2", "com.tencent.wetype", "com.android.settings", "com.android.vending", "com.google.android.googlequicksearchbox", "com.android.chrome"),
     )
 
     /** Ordered category name to apps, in the fixed order the library shows them. */
     fun categories(): List<Pair<String, List<AppInfo>>> {
         val out = LinkedHashMap<String, MutableList<AppInfo>>()
         hand.keys.forEach { out[it] = ArrayList() }
-        out["Game"] = ArrayList()
-        out["Lainnya"] = ArrayList()
+        out["Games"] = ArrayList()
+        out["Other"] = ArrayList()
         for (a in map.values.sortedBy { it.label }) {
             val name = hand.entries.firstOrNull { e -> e.value.any { a.pkg.startsWith(it) } }?.key
-                ?: if (a.info.applicationInfo.category == ApplicationInfo.CATEGORY_GAME) "Game" else "Lainnya"
+                ?: if (a.info.applicationInfo.category == ApplicationInfo.CATEGORY_GAME) "Games" else "Other"
             out.getValue(name).add(a)
         }
         return out.filter { it.value.isNotEmpty() }.map { it.key to it.value }
@@ -197,8 +197,8 @@ sealed class Item {
     class Widget(val kind: String, var id: Int, var sx: Int, var sy: Int) : Item()
 }
 
-/** Cells of the smaller of the two orientations (10 x 5 in landscape, 7 x 8 in portrait). */
-const val PAGE_CELLS = 50
+/** Cells of the smaller of the two orientations (6 x 8 in portrait, 10 x 5 in landscape). */
+const val PAGE_CELLS = 48
 
 const val K_CLOCK = "clock"
 const val K_CAL = "calendar"
@@ -311,21 +311,27 @@ class Layout(val pages: MutableList<MutableList<Item>>, val dock: MutableList<It
             null
         }
 
-        private val seedDock = listOf("com.android.chrome", "com.whatsapp", "com.google.android.gm", "com.google.android.youtube")
+        private val seedDock = listOf(
+            "com.android.chrome", "com.whatsapp", "org.telegram.messenger", "com.google.android.gm",
+            "com.google.android.youtube", "com.google.android.apps.photos",
+        )
         private val seedApps = listOf(
-            "com.eg.android.AlipayGphone", "com.tencent.mobileqq", "com.xingin.xhs", "com.zui.gallery",
-            "com.zui.camera", "com.google.android.calendar", "com.zui.notes", "com.google.android.apps.photos", "com.android.vending", "com.android.settings",
+            "com.zui.camera", "com.google.android.calendar", "com.zui.notes", "com.android.vending", "com.android.settings",
+            "com.openai.chatgpt", "com.google.android.apps.maps", "com.google.android.apps.youtube.music", "com.Slack",
         )
         private val seedFolders = linkedMapOf(
-            "Sosial" to listOf("com.tencent.weread", "tv.danmaku.bili", "com.twitter.android", "com.instagram.android", "com.instagram.barcelona", "org.telegram.messenger"),
-            "Hiburan" to listOf("com.google.android.youtube", "com.netease.party", "com.facebook.aura"),
-            "Remote" to listOf("com.netease.uuremote", "com.orbitlink.android", "com.android.virtualization.terminal"),
-            "Kerja" to listOf("com.google.android.apps.docs", "com.google.android.keep", "com.google.android.calendar", "com.aige.hipaint", "com.myscript", "ai.x.grok", "com.google.android.apps.bard", "com.openai.chatgpt", "com.larksuite.suite", "cn.wps.moffice_eng"),
-            "Alat" to listOf("com.zui.calculator", "com.zui.contacts", "com.zui.notes", "com.zui.safecenter", "com.zui.filemanager", "com.zui.recorder", "com.zui.deskclock", "com.tencent.wetype", "com.google.android.apps.authenticator2", "com.xiaomi.smarthome"),
-            "Lenovo" to listOf("com.lenovo.legionzone", "com.lenovo.xbb", "com.lenovo.hybridworkspace", "com.motorola.mobiledesktop"),
-            "Google" to listOf("com.google.android.gm", "com.google.android.googlequicksearchbox", "com.android.vending"),
-            "Root" to listOf("com.reveny.nativecheck", "io.github.vvb2060.keyattestation", "com.byxiaorun.detector"),
+            "Social" to listOf("com.instagram.android", "com.discord", "com.twitter.android", "com.google.android.apps.messaging", "com.google.android.contacts"),
+            "Work" to listOf("com.google.android.apps.docs", "com.google.android.apps.docs.editors.docs", "com.google.android.apps.docs.editors.sheets", "com.google.android.apps.docs.editors.slides", "com.google.android.keep", "com.microsoft.teams", "com.microsoft.windowsintune.companyportal"),
+            "Reading" to listOf("com.google.android.apps.books", "org.readera", "app.mihon", "com.google.android.apps.magazines"),
+            "Create" to listOf("com.aige.hipaint", "com.myscript.nebo.lenovo", "com.myscript.calculator.lenovo", "io.github.artcraftandroid.procraft", "com.artcraft.wordcraft", "com.google.android.apps.youtube.producer"),
+            "Browsers" to listOf("org.mozilla.firefox", "com.microsoft.emmx", "com.chrome.dev"),
+            "Dev" to listOf("com.termux", "com.server.auditor.ssh.client", "com.termimus.app", "com.zerotier.one", "com.peetzweg.opendisplay", "flar2.devcheck"),
+            "Tools" to listOf("com.google.android.calculator", "com.google.android.deskclock", "com.zui.recorder", "com.zui.weather", "com.google.android.apps.nbu.files", "com.google.android.apps.authenticator2", "org.kde.kdeconnect_tp", "com.google.android.apps.adm", "org.fdroid.fdroid", "ru.zdevs.zarchiver"),
+            "Games" to listOf("com.supercell.hayday", "com.google.android.play.games"),
         )
+
+        /** Apps on the first page, under its row of widgets; the rest start on the second page. */
+        private const val FIRST_PAGE = 18
 
         /** First-run layout of common apps; unused packages are skipped. */
         fun seed(apps: Map<String, AppInfo>): Layout {
@@ -344,7 +350,13 @@ class Layout(val pages: MutableList<MutableList<Item>>, val dock: MutableList<It
             val today: MutableList<Item> = arrayListOf(
                 Item.Widget(K_CLOCK, 0, 2, 2), Item.Widget(K_CAL, 0, 2, 2), Item.Widget(K_BATT, 0, 2, 2),
             )
-            return Layout(arrayListOf(today, main), dock, HashSet())
+            val first: MutableList<Item> = arrayListOf(
+                Item.Widget(K_CLOCK, 0, 2, 2), Item.Widget(K_CAL, 0, 2, 2), Item.Widget(K_BATT, 0, 2, 2),
+            )
+            first.addAll(main.take(FIRST_PAGE))
+            val pages = arrayListOf(today, first)
+            if (main.size > FIRST_PAGE) pages.add(main.drop(FIRST_PAGE).toMutableList())
+            return Layout(pages, dock, HashSet())
         }
 
         val weatherProvider = ComponentName("app.weatherpad", "app.weatherpad.widget.MediumWidgetReceiver")

@@ -45,7 +45,7 @@ class HomeActivity : Activity() {
     override fun onCreate(s: Bundle?) {
         super.onCreate(s)
         window.setDecorFitsSystemWindows(false)
-        Icons.size = (64 * resources.displayMetrics.density).toInt()
+        Icons.size = (72 * resources.displayMetrics.density).toInt()
         awm = AppWidgetManager.getInstance(this)
         host = AppWidgetHost(applicationContext, 1024)
         root = FrameLayout(this)

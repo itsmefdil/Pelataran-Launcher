@@ -39,7 +39,7 @@ import kotlin.math.sin
  * single canvas instead of one view per icon. Only real app widgets are child views, and only
  * for the pages next to the visible one.
  */
-private val MONTHS = arrayOf("Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember")
+private val MONTHS = arrayOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
 
 class HomeView(private val act: HomeActivity) : ViewGroup(act) {
 
@@ -53,12 +53,12 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
     var rows = 5
     var insetTop = 0
     var insetBottom = 0
-    private val icon = dp(64f)
+    private val icon = dp(72f)
     private var gridL = 0f
     private var gridT = 0f
     private var cellW = 1f
     private var cellH = 1f
-    private val dockH = dp(92f)
+    private val dockH = dp(98f)
     private val dockRect = RectF()
     private var dockSlot = 0f
     private var dockFirstX = 0f
@@ -173,15 +173,15 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
     fun metrics() {
         if (width == 0) return
         val land = width > height
-        cols = if (land) 10 else 7
+        cols = if (land) 10 else 6
         rows = if (land) 5 else 8
         val side = dp(if (land) 60f else 30f)
         // Icons keep a fixed, close spacing and the grid is centred, instead of stretching to the edges.
-        cellW = min((width - side * 2) / cols, dp(120f))
+        cellW = min((width - side * 2) / cols, dp(132f))
         gridL = (width - cellW * cols) / 2
         gridT = insetTop + dp(18f)
         val dockTop = height - insetBottom - dockH - dp(4f)
-        cellH = min((dockTop - dp(28f) - gridT) / rows, dp(122f))
+        cellH = min((dockTop - dp(28f) - gridT) / rows, dp(126f))
         todayMetrics()
         Glass.screenW = width
         Glass.screenH = height
@@ -317,8 +317,8 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
     private fun measureDock() {
         val n = layoutModel.dock.size
         val r = recents.size
-        dockSlot = icon + dp(16f)
-        val content = dp(16f) * 2 + (n + r + 1) * dockSlot - dp(16f) + dp(21f)
+        dockSlot = icon + dp(14f)
+        val content = dp(16f) * 2 + (n + r + 1) * dockSlot - dp(14f) + dp(21f)
         // In portrait a full dock plus recents is wider than the screen: cap it and let it scroll.
         val w = min(content, width - dp(16f) * 2)
         dockMaxOff = max(0f, content - w)
@@ -472,8 +472,8 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
         text.textSize = dp(54f) * k
         c.drawText("%d:%02d".format(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.MINUTE)), x, gridT + dp(54f) * k - todayScroll, text)
         text.textSize = dp(19f) * (if (todayCompact) 0.9f else 1f)
-        val week = arrayOf("Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu")[cal.get(Calendar.DAY_OF_WEEK) - 1]
-        c.drawText("$week, ${cal.get(Calendar.DAY_OF_MONTH)} ${MONTHS[cal.get(Calendar.MONTH)]}", x + dp(2f), gridT + dp(86f) * k - todayScroll, text)
+        val week = arrayOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")[cal.get(Calendar.DAY_OF_WEEK) - 1]
+        c.drawText("$week, ${MONTHS[cal.get(Calendar.MONTH)]} ${cal.get(Calendar.DAY_OF_MONTH)}", x + dp(2f), gridT + dp(86f) * k - todayScroll, text)
         text.clearShadowLayer()
         text.typeface = Typeface.DEFAULT
 
@@ -681,7 +681,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             }
             K_CAL -> {
                 text.textAlign = Paint.Align.LEFT
-                val week = arrayOf("Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu")[cal.get(Calendar.DAY_OF_WEEK) - 1]
+                val week = arrayOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")[cal.get(Calendar.DAY_OF_WEEK) - 1]
                 text.color = 0xFFFF6B5E.toInt()
                 text.textSize = dp(13f)
                 text.isFakeBoldText = true
@@ -715,7 +715,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
                 c.drawText("$lv%", cx, cy + dp(7f), text)
                 text.textSize = dp(13f)
                 text.color = 0xCCFFFFFF.toInt()
-                c.drawText(if (charging) "Mengisi daya" else "Baterai", cx, r.bottom - dp(16f), text)
+                c.drawText(if (charging) "Charging" else "Battery", cx, r.bottom - dp(16f), text)
             }
         }
     }
@@ -829,7 +829,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
         text.color = Color.WHITE
         text.textAlign = Paint.Align.CENTER
         text.textSize = dp(17f)
-        c.drawText("Selesai", doneRect.centerX(), doneRect.centerY() + dp(5.3f), text)
+        c.drawText("Done", doneRect.centerX(), doneRect.centerY() + dp(5.3f), text)
         text.textSize = dp(24f)
         c.drawText("+", addRect.centerX(), addRect.centerY() + dp(8f), text)
     }
