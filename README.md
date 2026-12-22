@@ -12,7 +12,7 @@ This is a fork of [biyan113/Tessera](https://github.com/biyan113/Tessera), which
 |---|---|---|---|
 | ![Home screen in portrait](docs/screenshots/home.jpg) | ![Today page with widgets](docs/screenshots/today.jpg) | ![App Library](docs/screenshots/library.jpg) | ![Search](docs/screenshots/search.jpg) |
 
-Taken on the Lenovo Idea Tab. App icons and trademarks belong to their respective owners.
+Taken on the Lenovo Idea Tab, with the location removed from the weather widget. App icons and trademarks belong to their respective owners.
 
 ## Tested device
 
@@ -29,11 +29,13 @@ Taken on the Lenovo Idea Tab. App icons and trademarks belong to their respectiv
 ## What this fork changes
 
 - English interface
-- A tighter, centred icon grid: 6 × 8 in portrait and 10 × 5 in landscape
+- A tighter, centred icon grid: 6 × 8 in portrait and 10 × 6 in landscape
 - Larger icons, 72 dp instead of 64 dp
-- A first page with clock, calendar, and battery widgets above 18 apps and folders; the rest go to the second page
-- A fuller dock: six apps, then the three most recent ones and the App Library
-- Icons that do not fit on a page move to the next one. They used to disappear from the home screen.
+- A first page in the style of recent iPadOS versions: weather, app suggestions, calendar, and battery widgets with apps and folders. In landscape the widgets fill the left side.
+- An App Suggestions widget with the apps you use most that are not already in the dock
+- A fuller dock: apps or folders, then recent apps (three in portrait, six in landscape) and the App Library
+- Glass panels with a light-catching edge
+- Icons that do not fit on a page, or no longer fit after a rotation, move to the next one. They used to disappear from the home screen.
 - The spoken notification reader is removed, because it needs a root helper
 - Only the launcher is built. The `panel`, `settings`, `shade`, and `daemon` folders are upstream's root-only extras; they are kept in the tree but unused and untested here.
 
@@ -73,10 +75,12 @@ These permissions are optional. Tessera works without them, minus the feature li
 
 | Feature | Command |
 |---|---|
-| Recent apps and the Frequent group | `adb shell appops set app.homepad GET_USAGE_STATS allow` |
+| Recent apps, App Suggestions, and the Frequent group | `adb shell appops set app.homepad GET_USAGE_STATS allow` |
 | Frosted glass, which samples the wallpaper | `adb shell appops set app.homepad MANAGE_EXTERNAL_STORAGE allow` |
 | Notification badges | `adb shell cmd notification allow_listener app.homepad/app.homepad.BadgeService` |
 | Adding widgets without a prompt | `adb shell appwidget grantbind --package app.homepad --user 0` |
+
+The weather widget belongs to the ZUI Weather app, which gets its own forecast; without that app, the first page starts with a clock.
 
 The app does not request the internet permission, so it cannot send any of this data over the network itself.
 
@@ -96,7 +100,7 @@ Do not uninstall or disable `com.zui.launcher`: ZUI uses it for gestures and the
 
 - The status bar, notification shade, control center, lock screen, and recent-apps screen are still the system's
 - The glass effect samples the wallpaper, so it does not blur icons behind it
-- Drag and drop and adding widgets from other apps have not been fully tested on this tablet
+- Rearranging widgets, dragging folders into the dock, and adding other widgets have not been fully tested on this tablet
 
 ## Credits
 
