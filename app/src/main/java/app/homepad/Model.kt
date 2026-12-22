@@ -159,6 +159,9 @@ object Frequent {
 
     var top: List<AppInfo> = emptyList()
         private set
+    /** [top], then whatever else saw use in the last month: the event log often covers only a few days. */
+    var wide: List<AppInfo> = emptyList()
+        private set
     private var scoredAt = 0L
 
     /** Call on the background thread; it reads the usage log, which can hold many thousands of events. */
@@ -181,12 +184,19 @@ object Frequent {
         } catch (_: Exception) {
             return
         }
+        val month = try {
+            c.getSystemService(UsageStatsManager::class.java)!!.queryAndAggregateUsageStats(now - 30 * 86_400_000L, now)
+                .values.filter { it.totalTimeInForeground > 0 }.sortedByDescending { it.totalTimeInForeground }.map { it.packageName }
+        } catch (_: Exception) {
+            emptyList()
+        }
         scoredAt = now
         Icons.release()
         Bg.ui {
             val byPkg = HashMap<String, AppInfo>()
             for (a in Apps.map.values) byPkg.putIfAbsent(a.pkg, a)
             top = score.entries.sortedByDescending { it.value }.mapNotNull { byPkg[it.key] }.take(LIMIT)
+            wide = (top + month.mapNotNull { byPkg[it] }).distinct().take(LIMIT * 2)
         }
     }
 }
@@ -197,20 +207,20 @@ sealed class Item {
     class Widget(val kind: String, var id: Int, var sx: Int, var sy: Int) : Item()
 }
 
-/** Cells of the smaller of the two orientations (6 x 8 in portrait, 10 x 5 in landscape). */
+/** Cells of the smaller of the two orientations (6 x 8 in portrait, 10 x 6 in landscape). */
 const val PAGE_CELLS = 48
 
 const val K_CLOCK = "clock"
 const val K_CAL = "calendar"
 const val K_BATT = "battery"
+const val K_SUGGEST = "suggest"
 const val K_HOST = "host"
 
-class Layout(val pages: MutableList<MutableList<Item>>, val dock: MutableList<Item.App>, val removed: MutableSet<String>) {
+class Layout(val pages: MutableList<MutableList<Item>>, val dock: MutableList<Item>, val removed: MutableSet<String>, var version: Int = 1) {
 
     fun allKeys(): HashSet<String> {
         val s = HashSet<String>()
-        dock.forEach { s.add(it.key) }
-        for (p in pages) for (i in p) when (i) {
+        for (p in pages + listOf(dock)) for (i in p) when (i) {
             is Item.App -> s.add(i.key)
             is Item.Folder -> s.addAll(i.apps)
             else -> {}
@@ -220,8 +230,7 @@ class Layout(val pages: MutableList<MutableList<Item>>, val dock: MutableList<It
 
     /** Drops uninstalled apps and adds newly installed ones to the last page. */
     fun reconcile(apps: Map<String, AppInfo>) {
-        dock.removeAll { it.key !in apps }
-        for (p in pages) {
+        for (p in pages + listOf(dock)) {
             val it = p.listIterator()
             while (it.hasNext()) when (val i = it.next()) {
                 is Item.App -> if (i.key !in apps) it.remove()
@@ -259,7 +268,14 @@ class Layout(val pages: MutableList<MutableList<Item>>, val dock: MutableList<It
 
     fun save(c: Context) {
         val root = JSONObject()
-        root.put("dock", JSONArray(dock.map { it.key }))
+        root.put("v", version)
+        root.put("dock", JSONArray(dock.mapNotNull {
+            when (it) {
+                is Item.App -> it.key
+                is Item.Folder -> JSONObject().put("n", it.name).put("a", JSONArray(it.apps))
+                else -> null
+            }
+        }))
         root.put("removed", JSONArray(removed.toList()))
         val ps = JSONArray()
         for (p in pages) {
@@ -306,7 +322,13 @@ class Layout(val pages: MutableList<MutableList<Item>>, val dock: MutableList<It
                 }
                 pages.add(p)
             }
-            Layout(pages, strs(r.getJSONArray("dock")).map { Item.App(it) }.toMutableList(), strs(r.optJSONArray("removed")).toMutableSet())
+            val dock = ArrayList<Item>()
+            val ds = r.getJSONArray("dock")
+            for (i in 0 until ds.length()) {
+                val o = ds.optJSONObject(i)
+                dock.add(if (o == null) Item.App(ds.getString(i)) else Item.Folder(o.getString("n"), strs(o.getJSONArray("a"))))
+            }
+            Layout(pages, dock, strs(r.optJSONArray("removed")).toMutableSet(), r.optInt("v", 1))
         } catch (_: Exception) {
             null
         }
@@ -337,7 +359,7 @@ class Layout(val pages: MutableList<MutableList<Item>>, val dock: MutableList<It
         fun seed(apps: Map<String, AppInfo>): Layout {
             val byPkg = apps.values.groupBy { it.pkg }
             val used = HashSet<String>()
-            val dock = ArrayList<Item.App>()
+            val dock = ArrayList<Item>()
             for (p in seedDock) byPkg[p]?.firstOrNull()?.let { dock.add(Item.App(it.key)); used.add(it.key) }
             val main = ArrayList<Item>()
             for (p in seedApps) byPkg[p]?.forEach { if (used.add(it.key)) main.add(Item.App(it.key)) }
@@ -359,6 +381,10 @@ class Layout(val pages: MutableList<MutableList<Item>>, val dock: MutableList<It
             return Layout(pages, dock, HashSet())
         }
 
-        val weatherProvider = ComponentName("app.weatherpad", "app.weatherpad.widget.MediumWidgetReceiver")
+        /** Weather widgets for the first page, best first. The forecast comes from their own app. */
+        val weatherProviders = listOf(
+            ComponentName("com.zui.weather", "com.zui.weather.ui2.WeatherWidgetProvider"),
+            ComponentName("app.weatherpad", "app.weatherpad.widget.MediumWidgetReceiver"),
+        )
     }
 }

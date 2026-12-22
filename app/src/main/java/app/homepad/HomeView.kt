@@ -70,6 +70,8 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
     private var dockFling: ValueAnimator? = null
     private val dockClip = android.graphics.Path()
     var recents: List<AppInfo> = emptyList()
+    /** Landscape has room for more of them in the dock. */
+    private val dockRecents get() = recents.take(if (width > height) 6 else 3)
 
     private var flows = ArrayList<IntArray>()
     var scroll = 0f
@@ -174,7 +176,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
         if (width == 0) return
         val land = width > height
         cols = if (land) 10 else 6
-        rows = if (land) 5 else 8
+        rows = if (land) 6 else 8
         val side = dp(if (land) 60f else 30f)
         // Icons keep a fixed, close spacing and the grid is centred, instead of stretching to the edges.
         cellW = min((width - side * 2) / cols, dp(132f))
@@ -182,6 +184,8 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
         gridT = insetTop + dp(18f)
         val dockTop = height - insetBottom - dockH - dp(4f)
         cellH = min((dockTop - dp(28f) - gridT) / rows, dp(126f))
+        // The two orientations hold different amounts, and what does not fit would not be drawn.
+        if (drag == null) for (p in 1 until layoutModel.pages.size) overflow(p)
         todayMetrics()
         Glass.screenW = width
         Glass.screenH = height
@@ -301,7 +305,13 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             if (today && it !is Item.Widget) continue
             val sx = if (it !is Item.Widget) 1 else if (today) (if (it.sx > 2) 2 else 1) else min(it.sx, cols)
             val sy = if (it !is Item.Widget) 1 else if (today) (if (it.sy > 2) 2 else 1) else min(it.sy, rows)
-            search@ for (y in 0..rows - sy) for (x in 0..cols - sx) {
+            // In landscape widgets stack down the left side, so the icons get the right.
+            val stack = !today && it is Item.Widget && cols > rows
+            val spanX = cols - sx + 1
+            val spanY = rows - sy + 1
+            search@ for (s in 0 until spanX * spanY) {
+                val x = if (stack) s / spanY else s % spanX
+                val y = if (stack) s % spanY else s / spanX
                 var free = true
                 for (a in 0 until sx) for (b in 0 until sy) if (used[(y + b) * cols + x + a]) free = false
                 if (!free) continue
@@ -316,7 +326,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
 
     private fun measureDock() {
         val n = layoutModel.dock.size
-        val r = recents.size
+        val r = dockRecents.size
         dockSlot = icon + dp(14f)
         val content = dp(16f) * 2 + (n + r + 1) * dockSlot - dp(14f) + dp(21f)
         // In portrait a full dock plus recents is wider than the screen: cap it and let it scroll.
@@ -695,6 +705,11 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
                 text.color = 0xCCFFFFFF.toInt()
                 c.drawText("${MONTHS[cal.get(Calendar.MONTH)]} ${cal.get(Calendar.YEAR)}", r.left + dp(18f), r.bottom - dp(18f), text)
             }
+            K_SUGGEST -> for ((n, a) in suggested().withIndex()) {
+                val s = suggestRect(r, n)
+                drawIcon(c, a, s.left, s.top, s.width())
+                badge(c, BadgeService.of(a), s.right, s.top)
+            }
             K_BATT -> {
                 val bi = act.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
                 val lv = bi?.getIntExtra(BatteryManager.EXTRA_LEVEL, 0) ?: 0
@@ -718,6 +733,21 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
                 c.drawText(if (charging) "Charging" else "Battery", cx, r.bottom - dp(16f), text)
             }
         }
+    }
+
+    /** The apps used most lately, leaving out what the dock already shows. */
+    private fun suggested(): List<AppInfo> {
+        val docked = layoutModel.dock.mapNotNull { (it as? Item.App)?.key } + dockRecents.map { it.key }
+        return Frequent.wide.filter { it.key !in docked && it.key in Apps.map }.take(8)
+    }
+
+    private fun suggestRect(r: RectF, n: Int): RectF {
+        val s = min(icon, min(r.width() / 5.2f, r.height() / 2.7f))
+        val gx = (r.width() - s * 4) / 5
+        val gy = (r.height() - s * 2) / 3
+        val x = r.left + gx + (n % 4) * (s + gx)
+        val y = r.top + gy + (n / 4) * (s + gy)
+        return RectF(x, y, x + s, y + s)
     }
 
     private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
@@ -779,7 +809,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
         fill.color = 0x55FFFFFF
         c.drawRect(x - dp(1f), dockRect.top + dp(20f), x + dp(0.2f), dockRect.bottom - dp(20f), fill)
         x += dp(21f) - dp(8f) + dp(8f)
-        for (a in recents) {
+        for (a in dockRecents) {
             drawIcon(c, a, x - dp(8f) + dp(8f), dockIconY, icon)
             badge(c, BadgeService.of(a), x + icon, dockIconY)
             x += dockSlot
@@ -824,7 +854,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
     private fun drawDone(c: Canvas) {
         val y = insetTop + dp(4f)
         doneRect.set(width - dp(100f), y, width - dp(24f), y + dp(34f))
-        addRect.set(dp(24f), y, dp(76f), y + dp(34f))
+        addRect.set(width - dp(162f), y, width - dp(110f), y + dp(34f))
         for (r in arrayOf(doneRect, addRect)) Glass.draw(c, r, dp(17f), 0x50FFFFFF)
         text.color = Color.WHITE
         text.textAlign = Paint.Align.CENTER
@@ -859,7 +889,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
                 if (x in ix - dp(8f)..ix + icon + dp(8f)) return Hit(it, true, RectF(ix, dockIconY, ix + icon, dockIconY + icon), 0)
             }
             var ix = dockFirstX + layoutModel.dock.size * dockSlot + dp(21f)
-            for (a in recents) {
+            for (a in dockRecents) {
                 if (x in ix - dp(8f)..ix + icon + dp(8f)) return Hit(Item.App(a.key), true, RectF(ix, dockIconY, ix + icon, dockIconY + icon), 1)
                 ix += dockSlot
             }
@@ -871,6 +901,12 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             if (i * 2 + 1 >= f.size || f[i * 2] < 0) continue
             if (it is Item.Widget) {
                 if (widgetRect(p, i, it, tmp) && tmp.contains(x, y)) {
+                    if (it.kind == K_SUGGEST && !jiggle) {
+                        for ((n, a) in suggested().withIndex()) {
+                            val s = suggestRect(tmp, n)
+                            if (s.contains(x, y)) return Hit(Item.App(a.key), false, s, 1)
+                        }
+                    }
                     if (jiggle && abs(x - tmp.left) < dp(22f) && abs(y - tmp.top) < dp(22f)) return Hit(it, false, RectF(tmp), 3)
                     return Hit(it, false, RectF(tmp), 0)
                 }
@@ -1121,10 +1157,10 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
                 }
             }
         } else edgeSince = 0
-        if (it is Item.App && y > dockRect.top - dp(12f)) {
+        if (it !is Item.Widget && y > dockRect.top - dp(12f)) {
             val i = ((x - dockFirstX) / dockSlot).toInt().coerceIn(0, layoutModel.dock.size)
             val at = layoutModel.dock.indexOf(it)
-            if (at != i && (at >= 0 || layoutModel.dock.size < 8)) {
+            if (at != i && (at >= 0 || layoutModel.dock.size < 12)) {
                 removeFromAll(it)
                 layoutModel.dock.add(min(i, layoutModel.dock.size), it)
                 dragInDock = true
@@ -1145,8 +1181,25 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
         val cy = if (p == 0) ((y - todayTop + todayScroll) / stepX).toInt().coerceIn(0, 7) else ((y - gridT) / cellH).toInt().coerceIn(0, rows - 1)
         var over = -1
         var idx = list.size
+        if (p > 0 && it is Item.Widget) {
+            // Over another widget, the two trade places.
+            for (i in list.indices) {
+                val o = list[i] as? Item.Widget ?: continue
+                if (i * 2 + 1 >= f.size || f[i * 2] < 0 || !widgetRect(p, i, o, tmp) || !tmp.contains(x, y)) continue
+                if (o !== it) {
+                    removeFromAll(it)
+                    list.add(i.coerceAtMost(list.size), it)
+                    overflow(p)
+                    reflow()
+                }
+                invalidate()
+                return
+            }
+        }
         for (i in list.indices) {
             if (i * 2 + 1 >= f.size || f[i * 2] < 0) continue
+            // Widgets are not in reading order, so icons only take their place among icons.
+            if (p > 0 && it !is Item.Widget && list[i] is Item.Widget) continue
             val fx = f[i * 2]
             val fy = f[i * 2 + 1]
             if (fx == cx && fy == cy) over = i

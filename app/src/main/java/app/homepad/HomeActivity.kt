@@ -55,7 +55,6 @@ class HomeActivity : Activity() {
         Apps.map.clear()
         Apps.map.putAll(Apps.load(this))
         val saved = Layout.load(this)
-        val first = saved == null
         home.layoutModel = (saved ?: Layout.seed(Apps.map)).also { it.reconcile(Apps.map) }
         root.addView(home, FrameLayout.LayoutParams(-1, -1))
         root.setOnApplyWindowInsetsListener { _, ins ->
@@ -65,8 +64,8 @@ class HomeActivity : Activity() {
             home.metrics()
             ins
         }
-        if (first && Apps.map.isNotEmpty()) {
-            seedWeather()
+        if (Apps.map.isNotEmpty() && home.layoutModel.version < 2) {
+            enlargeWidgets(home.layoutModel)
             persist()
         }
 
@@ -82,12 +81,27 @@ class HomeActivity : Activity() {
         home.post { home.scroll = home.width.toFloat(); home.syncWidgets(); home.invalidate() }
     }
 
-    private fun seedWeather() {
-        val info = awm.installedProviders.firstOrNull { it.provider == Layout.weatherProvider } ?: return
+    /** Turns the first page's three small default widgets into the larger set; any other choice is left alone. */
+    private fun enlargeWidgets(m: Layout) {
+        m.version = 2
+        val page = m.pages.getOrNull(1) ?: return
+        val old = page.filterIsInstance<Item.Widget>()
+        if (old.map { it.kind }.sorted() != listOf(K_BATT, K_CAL, K_CLOCK).sorted()) return
+        page.removeAll(old)
+        page.addAll(0, listOf(
+            weather() ?: Item.Widget(K_CLOCK, 0, 4, 2), Item.Widget(K_SUGGEST, 0, 4, 2),
+            Item.Widget(K_CAL, 0, 2, 2), Item.Widget(K_BATT, 0, 2, 2),
+        ))
+        m.reconcile(Apps.map)
+    }
+
+    private fun weather(): Item.Widget? {
+        val installed = awm.installedProviders.map { it.provider }
+        val p = Layout.weatherProviders.firstOrNull { it in installed } ?: return null
         val id = host.allocateAppWidgetId()
-        if (awm.bindAppWidgetIdIfAllowed(id, info.provider)) {
-            home.layoutModel.pages[0].add(Item.Widget(K_HOST, id, 4, 2))
-        } else host.deleteAppWidgetId(id)
+        if (awm.bindAppWidgetIdIfAllowed(id, p)) return Item.Widget(K_HOST, id, 4, 2)
+        host.deleteAppWidgetId(id)
+        return null
     }
 
     override fun onStart() {
@@ -147,9 +161,9 @@ class HomeActivity : Activity() {
                     .filter { it.totalTimeInForeground > 0 }
                     .sortedByDescending { it.lastTimeUsed }
                     .map { it.packageName }
-                val docked = home.layoutModel.dock.map { it.key }.toSet()
+                val docked = home.layoutModel.dock.mapNotNull { (it as? Item.App)?.key }.toSet()
                 used.mapNotNull { p -> Apps.map.values.firstOrNull { it.pkg == p && it.key !in docked } }
-                    .distinctBy { it.pkg }.take(3)
+                    .distinctBy { it.pkg }.take(6)
             } catch (_: Exception) {
                 emptyList()
             }
@@ -321,7 +335,7 @@ class HomeActivity : Activity() {
     }
 
     fun addBuiltin(kind: String) {
-        target().add(Item.Widget(kind, 0, 2, 2))
+        target().add(Item.Widget(kind, 0, if (kind == K_SUGGEST) 4 else 2, 2))
         afterAdd()
     }
 

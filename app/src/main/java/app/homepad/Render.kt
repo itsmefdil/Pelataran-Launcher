@@ -162,7 +162,12 @@ object Glass {
     private val m = Matrix()
     private val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val tint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = 0x38FFFFFF }
+    private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Color.WHITE }
+    /** Light catches the top-left edge, fades along the sides, and returns faintly at the bottom right. */
+    private val rim = android.graphics.LinearGradient(
+        0f, 0f, 1f, 1f, intArrayOf(0xB0FFFFFF.toInt(), 0x24FFFFFF, 0x18FFFFFF, 0x70FFFFFF), floatArrayOf(0f, 0.35f, 0.65f, 1f), Shader.TileMode.CLAMP,
+    )
+    private val rimM = Matrix()
     var topLuma = 0f
     var bottomLuma = 0f
     var screenW = 1
@@ -187,7 +192,11 @@ object Glass {
         Smooth.draw(c, r, radius, tint)
         if (border) {
             edge.strokeWidth = 1.5f
-            edge.alpha = 0x38 * alpha / 255
+            rimM.setScale(max(1f, r.width()), max(1f, r.height()))
+            rimM.postTranslate(r.left, r.top)
+            rim.setLocalMatrix(rimM)
+            edge.shader = rim
+            edge.alpha = alpha
             Smooth.draw(c, r, radius, edge)
         }
     }

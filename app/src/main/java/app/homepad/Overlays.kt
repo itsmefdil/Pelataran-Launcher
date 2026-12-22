@@ -528,7 +528,7 @@ class SpotlightView(act: HomeActivity) : Backdrop(act) {
         }, 120)
     }
 
-    private fun suggestions(a: HomeActivity) = a.home.recents + a.home.layoutModel.dock.mapNotNull { Apps.map[it.key] }
+    private fun suggestions(a: HomeActivity) = a.home.recents.take(3) + a.home.layoutModel.dock.mapNotNull { (it as? Item.App)?.let { d -> Apps.map[d.key] } }
 }
 
 /** App library page: every app, grouped automatically, one canvas view for all tiles. */
@@ -666,6 +666,7 @@ class GalleryView(act: HomeActivity) : Backdrop(act) {
             setOnClickListener { go() }
         })
         head("Built-in")
+        row("App Suggestions") { act.addBuiltin(K_SUGGEST) }
         row("Clock") { act.addBuiltin(K_CLOCK) }
         row("Calendar") { act.addBuiltin(K_CAL) }
         row("Battery") { act.addBuiltin(K_BATT) }
