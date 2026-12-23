@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!-- The app fades in over the launcher's own zoom from the icon, so the two read as one motion. -->
-<alpha xmlns:android="http://schemas.android.com/apk/res/android"
-    android:duration="210"
-    android:fromAlpha="0"
-    android:interpolator="@android:interpolator/linear_out_slow_in"
-    android:startOffset="110"
-    android:toAlpha="1" />

@@ -1,9 +1,6 @@
 package app.homepad
 
 import android.animation.TimeInterpolator
-import android.animation.ValueAnimator
-import android.annotation.SuppressLint
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -11,8 +8,6 @@ import android.graphics.RectF
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
-import android.view.RoundedCorner
-import android.view.View
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -101,65 +96,6 @@ object Smooth {
             fits(r.width(), r.height(), radius) -> c.drawPath(path(scratch, r.left, r.top, r.right, r.bottom, radius), paint)
             else -> c.drawRoundRect(r, radius, radius, paint)
         }
-    }
-}
-
-/**
- * The opening app, as the launcher sees it: the tapped icon grows from its own spot to the whole
- * screen while the real app window fades in on top. Without a system-level animation hook this
- * is as close as a launcher can get to the window emerging from the icon.
- */
-@SuppressLint("ViewConstructor")
-class LaunchView(private val act: HomeActivity, private val bmp: Bitmap?, private val from: RectF) : View(act) {
-    private var p = 0f
-    private val path = Path()
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val dst = RectF()
-    private val tone = bmp?.let(::toneOf) ?: -1
-    private val corner = act.display?.getRoundedCorner(RoundedCorner.POSITION_TOP_LEFT)?.radius?.toFloat() ?: 0f
-
-    /** One averaged pixel of the icon: the colour the growing sheet settles into behind the fading artwork. */
-    private fun toneOf(b: Bitmap): Int = try {
-        val soft = b.copy(Bitmap.Config.ARGB_8888, false)
-        val one = Bitmap.createScaledBitmap(soft, 1, 1, true)
-        val c = one.getPixel(0, 0)
-        soft.recycle()
-        one.recycle()
-        c or (0xFF shl 24)
-    } catch (_: Exception) {
-        -1
-    }
-
-    fun start() {
-        val s = Spring(1f, 0.38f)
-        ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = s.millis
-            interpolator = s
-            addUpdateListener { p = it.animatedValue as Float; invalidate() }
-            start()
-        }
-    }
-
-    override fun onDraw(c: Canvas) {
-        val l = from.left * (1 - p)
-        val t = from.top * (1 - p)
-        val r = from.right + (width - from.right) * p
-        val b = from.bottom + (height - from.bottom) * p
-        val rad = from.width() * 0.2237f * (1 - p) + corner * p
-        val n = c.save()
-        if (Smooth.fits(r - l, b - t, rad)) c.clipPath(Smooth.path(path, l, t, r, b, rad))
-        else { path.rewind(); path.addRoundRect(l, t, r, b, rad, rad, Path.Direction.CW); c.clipPath(path) }
-        c.drawColor(tone)
-        if (bmp != null && p < 0.7f) {
-            // The artwork shrinks towards a splash-sized mark in the middle as it fades.
-            val side = min(r - l, b - t) * (1 - 0.55f * p)
-            val cx = (l + r) / 2
-            val cy = (t + b) / 2
-            dst.set(cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2)
-            paint.alpha = (255 * (1 - p / 0.7f)).toInt()
-            c.drawBitmap(bmp, null, dst, paint)
-        }
-        c.restoreToCount(n)
     }
 }
 

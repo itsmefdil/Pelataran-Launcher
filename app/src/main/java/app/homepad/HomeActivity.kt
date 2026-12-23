@@ -112,8 +112,9 @@ class HomeActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        // A zoom still on screen means the launch never covered us (cancelled, or bounced straight back).
-        if (clearZoom() || stopped) settleIn()
+        // Still launching means the app never covered us (cancelled, or bounced straight back).
+        if (launching || stopped) settleIn()
+        launching = false
         stopped = false
         val f = IntentFilter(Intent.ACTION_TIME_TICK).apply {
             addAction(Intent.ACTION_TIME_CHANGED)
@@ -132,7 +133,7 @@ class HomeActivity : Activity() {
     override fun onStop() {
         super.onStop()
         host.stopListening()
-        clearZoom()
+        launching = false
         stopped = true
         home.dropLibrary()
         Icons.shrink()
@@ -183,29 +184,20 @@ class HomeActivity : Activity() {
         if (Apps.map.isNotEmpty()) home.layoutModel.save(this)
     }
 
-    private var zoom: LaunchView? = null
+    private var launching = false
 
     fun launch(a: AppInfo, r: RectF) {
         val b = Rect(r.left.toInt(), r.top.toInt(), r.right.toInt(), r.bottom.toInt())
-        val o = ActivityOptions.makeCustomAnimation(this, R.anim.app_in, R.anim.home_hold).toBundle()
+        // Only a request: ZUI 17.5 plays its own zoom from the middle of the screen whatever is asked
+        // for here. So draw no stand-in for the app window; it would show around the edges of the real one.
+        val o = ActivityOptions.makeScaleUpAnimation(root, b.left, b.top, b.width(), b.height()).toBundle()
         if (!Apps.launch(this, a, b, o)) return
-        clearZoom()
-        zoom = LaunchView(this, Icons.get(a), RectF(r)).also {
-            root.addView(it, FrameLayout.LayoutParams(-1, -1))
-            it.start()
-        }
+        launching = true
         // The rest of the home screen falls away past the viewer as the app comes forward.
         home.pivotX = r.centerX()
         home.pivotY = r.centerY()
         home.animate().scaleX(1.12f).scaleY(1.12f).alpha(0.3f).setDuration(360)
             .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f)).start()
-    }
-
-    private fun clearZoom(): Boolean {
-        val v = zoom ?: return false
-        zoom = null
-        root.removeView(v)
-        return true
     }
 
     /** Coming back: the icons arrive from slightly too large and settle, on a spring with a little life in it. */
