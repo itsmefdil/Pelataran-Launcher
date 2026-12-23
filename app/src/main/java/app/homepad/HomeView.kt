@@ -993,15 +993,18 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
 
     private val doneRect = RectF()
     private val addRect = RectF()
+    private val wallRect = RectF()
     private fun drawDone(c: Canvas) {
         val y = insetTop + dp(4f)
         doneRect.set(width - dp(100f), y, width - dp(24f), y + dp(34f))
         addRect.set(width - dp(162f), y, width - dp(110f), y + dp(34f))
-        for (r in arrayOf(doneRect, addRect)) Glass.draw(c, r, dp(17f), 0x50FFFFFF)
+        wallRect.set(width - dp(284f), y, width - dp(172f), y + dp(34f))
+        for (r in arrayOf(doneRect, addRect, wallRect)) Glass.draw(c, r, dp(17f), 0x50FFFFFF)
         text.color = Color.WHITE
         text.textAlign = Paint.Align.CENTER
         text.textSize = dp(17f)
         c.drawText("Done", doneRect.centerX(), doneRect.centerY() + dp(5.3f), text)
+        c.drawText("Wallpaper", wallRect.centerX(), wallRect.centerY() + dp(5.3f), text)
         text.textSize = dp(24f)
         c.drawText("+", addRect.centerX(), addRect.centerY() + dp(8f), text)
     }
@@ -1224,6 +1227,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             when {
                 doneRect.contains(x, y) -> stopJiggle()
                 addRect.contains(x, y) -> act.openGallery()
+                wallRect.contains(x, y) -> act.openWallpaper()
                 press?.kind == 3 -> press?.item?.let { act.confirmRemove(it) }
                 press == null -> stopJiggle()
             }

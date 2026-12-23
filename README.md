@@ -49,6 +49,7 @@ Taken on the Lenovo Idea Tab, with the location removed from the weather widget.
 - App Library that groups apps by category, with a "Frequent" group based on the last 14 days
 - Pull-down search
 - Folders, long-press menus, and a jiggle mode for rearranging
+- Wallpaper position: touch and hold an empty spot, tap Wallpaper, then drag or pinch the picture
 - Status bar icons that follow the wallpaper's brightness
 - Portrait and landscape layouts
 
@@ -77,7 +78,7 @@ These permissions are optional. Tessera works without them, minus the feature li
 | Feature | Command |
 |---|---|
 | Recent apps, App Suggestions, and the Frequent group | `adb shell appops set app.homepad GET_USAGE_STATS allow` |
-| Frosted glass, which samples the wallpaper | `adb shell appops set app.homepad MANAGE_EXTERNAL_STORAGE allow` |
+| Frosted glass, which samples the wallpaper, and moving the wallpaper | `adb shell appops set app.homepad MANAGE_EXTERNAL_STORAGE allow` |
 | Notification badges | `adb shell cmd notification allow_listener app.homepad/app.homepad.BadgeService` |
 | Adding widgets without a prompt | `adb shell appwidget grantbind --package app.homepad --user 0` |
 

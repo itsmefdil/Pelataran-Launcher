@@ -291,6 +291,20 @@ class HomeActivity : Activity() {
     fun openFolder(f: Item.Folder, r: RectF) { show(FolderView(this, f, null, r)); Sfx.pop() }
     fun openCategory(name: String, list: List<AppInfo>, r: RectF? = null) { show(FolderView(this, null, name to list, r)); Sfx.pop() }
     fun openGallery() = show(GalleryView(this))
+
+    fun openWallpaper() = Wall.open(this) { b, f ->
+        if (b == null) android.widget.Toast.makeText(this, "This wallpaper can’t be moved", android.widget.Toast.LENGTH_SHORT).show()
+        else if (stopped || isDestroyed) b.recycle()
+        else { home.stopJiggle(); show(WallpaperView(this, b, f)) }
+    }
+
+    /** The new wallpaper takes a moment to appear underneath, so the editor leaves a little later. */
+    fun wallpaperMoved() {
+        Glass.load(this) { wallpaperReady() }
+        val v = overlay
+        root.postDelayed({ if (overlay === v) closeOverlay() }, 500)
+    }
+
     fun showMenu(it: Item, r: RectF, inDock: Boolean) { show(MenuView(this, it, r)); Sfx.pop() }
 
     fun confirmRemove(it: Item) = show(ConfirmView(this, it))
