@@ -122,6 +122,7 @@ class HomeActivity : Activity() {
         }
         registerReceiver(ticker, f, RECEIVER_EXPORTED)
         loadRecents()
+        Glass.refresh(this) { wallpaperReady() }
         home.invalidate()
     }
 

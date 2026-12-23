@@ -216,21 +216,59 @@ object Glass {
         p.colorFilter = null
     }
 
+    private const val GRID = 16
+    private var lumas: FloatArray? = null
+    private var loaded = -1
+
+    /** Brightness (0 to 1) of the wallpaper behind a part of the screen. */
+    fun lumaAt(r: RectF): Float {
+        val b = bmp ?: return 0f
+        val g = lumas ?: return 0f
+        val s = max(screenW.toFloat() / b.width, screenH.toFloat() / b.height)
+        fun cell(v: Float, screen: Int, side: Int) = (((v - screen / 2f) / (side * s) + 0.5f) * GRID).toInt().coerceIn(0, GRID - 1)
+        var sum = 0f
+        var n = 0
+        for (y in cell(r.top, screenH, b.height)..cell(r.bottom, screenH, b.height))
+            for (x in cell(r.left, screenW, b.width)..cell(r.right, screenW, b.width)) { sum += g[y * GRID + x]; n++ }
+        return sum / n
+    }
+
+    private fun lumaGrid(b: Bitmap): FloatArray {
+        val tiny = Bitmap.createScaledBitmap(b, GRID, GRID, true)
+        val px = IntArray(GRID * GRID)
+        tiny.getPixels(px, 0, GRID, 0, 0, GRID, GRID)
+        return FloatArray(px.size) { i ->
+            val v = px[i]
+            (0.2126f * (v shr 16 and 255) + 0.7152f * (v shr 8 and 255) + 0.0722f * (v and 255)) / 255
+        }
+    }
+
+    /** Catches a wallpaper that was changed while another app was in front, when no broadcast reaches the launcher. */
+    fun refresh(ctx: Context, done: () -> Unit) {
+        val app = ctx.applicationContext
+        Bg.run { if (id(app) != loaded) load(app, done) }
+    }
+
+    private fun id(c: Context) = try { WallpaperManager.getInstance(c).getWallpaperId(WallpaperManager.FLAG_SYSTEM) } catch (_: Exception) { -1 }
+
     fun load(ctx: Context, done: () -> Unit) {
         val app = ctx.applicationContext
         Bg.run {
+            loaded = id(app)
             val small = decode(app)
             if (small != null) {
                 val band = maxOf(1, small.height / 16)
                 val top = luma(small, 0, band)
                 val bottom = luma(small, small.height - band, small.height)
                 val blurred = blur(small, 7)
+                val grid = lumaGrid(blurred)
                 val out = blurred.copy(Bitmap.Config.HARDWARE, false)
                 small.recycle()
                 blurred.recycle()
                 Bg.ui {
                     topLuma = top
                     bottomLuma = bottom
+                    lumas = grid
                     bmp = out
                     shader = BitmapShader(out, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
                     done()

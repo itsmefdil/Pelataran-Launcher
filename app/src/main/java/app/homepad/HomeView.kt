@@ -939,7 +939,10 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
     }
 
     private fun drawDock(c: Canvas) {
-        Glass.draw(c, dockRect, dp(30f), 0x40FFFFFF)
+        // Dark glass on a dark wallpaper, light on a bright one, and a blend for those in between.
+        val light = ((Glass.lumaAt(dockRect) - 0.35f) / 0.25f).coerceIn(0f, 1f)
+        val tone = (255 * light).toInt()
+        Glass.draw(c, dockRect, dp(30f), Color.argb(0x60, tone, tone, tone))
         val clip = c.save()
         if (dockMaxOff > 0f) c.clipPath(dockClip)
         for ((i, it) in layoutModel.dock.withIndex()) {
@@ -948,7 +951,7 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
             drawItem(c, it, pos[0], pos[1], i + 40, false)
         }
         var x = dockFirstX + layoutModel.dock.size * dockSlot
-        fill.color = 0x55FFFFFF
+        fill.color = if (light > 0.5f) 0x33000000 else 0x55FFFFFF
         c.drawRect(x - dp(1f), dockRect.top + dp(20f), x + dp(0.2f), dockRect.bottom - dp(20f), fill)
         x += dp(21f) - dp(8f) + dp(8f)
         for (a in dockRecents) {
