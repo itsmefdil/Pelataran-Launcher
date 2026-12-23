@@ -750,7 +750,17 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
         return a.shortLabel!!
     }
 
-    private fun drawLabel(c: Canvas, s: String, x: Float, y: Float) = c.drawText(s, x, y, label)
+    private val darkLabel = TextPaint(label).apply {
+        color = 0xFF1C1C1E.toInt()
+        setShadowLayer(dp(2f), 0f, 0f, 0x80FFFFFF.toInt())
+    }
+    private val nameArea = RectF()
+
+    /** White, or dark where the wallpaper right behind the name is bright. A page's names sit at their screen position. */
+    private fun drawLabel(c: Canvas, s: String, x: Float, y: Float) {
+        nameArea.set(x - cellW * 0.4f, y - dp(12f), x + cellW * 0.4f, y + dp(4f))
+        c.drawText(s, x, y, if (Glass.lumaAt(nameArea) > 0.58f) darkLabel else label)
+    }
 
     /** Grids on screen; a parent invalidate does not repaint them. */
     val grids = HashSet<IconGrid>()
