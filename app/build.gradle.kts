@@ -8,7 +8,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "app.homepad"
+        applicationId = "io.github.itsmefdil.pelataran"
         minSdk = 33
         targetSdk = 36
         versionCode = 5

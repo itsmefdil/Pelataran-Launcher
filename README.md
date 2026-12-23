@@ -1,8 +1,8 @@
-# Tessera
+# Pelataran Launcher
 
 An iPad-style home screen for Android tablets, written in plain Android Views and Canvas. No AndroidX, no Compose, and an APK of about 120 KB.
 
-This is a fork of [biyan113/Tessera](https://github.com/biyan113/Tessera), which targets the 8.8-inch Lenovo Legion Y700. This fork adapts it to a larger tablet, the Lenovo Idea Tab, and translates the interface to English. It is not affiliated with Apple or Lenovo.
+*Pelataran* is Indonesian for the open yard in front of a house. This is a fork of [Tessera by biyan113](https://github.com/biyan113/Tessera), which targets the 8.8-inch Lenovo Legion Y700. This fork adapts it to a larger tablet, the Lenovo Idea Tab, and translates the interface to English. It is not affiliated with Apple or Lenovo.
 
 ## Screenshots
 
@@ -66,29 +66,29 @@ The release build is signed with your local debug key, so an update must be buil
 
 ## Set up
 
-Make Tessera the home app, then restart the ZUI launcher so that the swipe-up gesture finds it:
+Make Pelataran the home app, then restart the ZUI launcher so that the swipe-up gesture finds it:
 
 ```bash
-adb shell cmd role add-role-holder android.app.role.HOME app.homepad
+adb shell cmd role add-role-holder android.app.role.HOME io.github.itsmefdil.pelataran
 adb shell am force-stop com.zui.launcher
 ```
 
-These permissions are optional. Tessera works without them, minus the feature listed:
+These permissions are optional. Pelataran works without them, minus the feature listed:
 
 | Feature | Command |
 |---|---|
-| Recent apps, App Suggestions, and the Frequent group | `adb shell appops set app.homepad GET_USAGE_STATS allow` |
-| Frosted glass, which samples the wallpaper, and moving the wallpaper | `adb shell appops set app.homepad MANAGE_EXTERNAL_STORAGE allow` |
-| Notification badges | `adb shell cmd notification allow_listener app.homepad/app.homepad.BadgeService` |
-| Adding widgets without a prompt | `adb shell appwidget grantbind --package app.homepad --user 0` |
+| Recent apps, App Suggestions, and the Frequent group | `adb shell appops set io.github.itsmefdil.pelataran GET_USAGE_STATS allow` |
+| Frosted glass, which samples the wallpaper, and moving the wallpaper | `adb shell appops set io.github.itsmefdil.pelataran MANAGE_EXTERNAL_STORAGE allow` |
+| Notification badges | `adb shell cmd notification allow_listener io.github.itsmefdil.pelataran/app.homepad.BadgeService` |
+| Adding widgets without a prompt | `adb shell appwidget grantbind --package io.github.itsmefdil.pelataran --user 0` |
 
 The weather widget belongs to the ZUI Weather app, which gets its own forecast; without that app, the first page starts with a clock.
 
 The app does not request the internet permission, so it cannot send any of this data over the network itself.
 
-The package name is still `app.homepad`, the project's original name.
+The app installs as `io.github.itsmefdil.pelataran`, next to the original Tessera rather than over it. The code keeps the original `app.homepad` package, which makes upstream changes easier to merge.
 
-The first-run layout is in `seed` in [`Model.kt`](app/src/main/java/app/homepad/Model.kt); apps that are not installed are skipped. To start again from it, run `adb shell pm clear app.homepad`. This also erases your arrangement and permissions.
+The first-run layout is in `seed` in [`Model.kt`](app/src/main/java/app/homepad/Model.kt); apps that are not installed are skipped. To start again from it, run `adb shell pm clear io.github.itsmefdil.pelataran`. This also erases your arrangement and permissions.
 
 ## Go back to the ZUI launcher
 
