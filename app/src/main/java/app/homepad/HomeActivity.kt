@@ -136,13 +136,14 @@ class HomeActivity : Activity() {
         launching = false
         stopped = true
         home.dropLibrary()
-        Icons.shrink()
         Icons.release()
     }
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) Icons.shrink()
+        // Not at UI_HIDDEN, which comes with every app opened: the icons dropped then would pop back in
+        // one by one on the way home.
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) Icons.shrink()
     }
 
     override fun onNewIntent(i: Intent) {
