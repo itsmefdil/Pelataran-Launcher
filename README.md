@@ -35,6 +35,7 @@ Taken on the Lenovo Idea Tab, with the location removed from the weather widget.
 - An App Suggestions widget with the apps you use most that are not already in the dock
 - A fuller dock: apps or folders, then recent apps (three in portrait, six in landscape) and the App Library
 - Resizable folders, up to 4 × 4 cells: touch and hold a folder and pick a size, or drag its corner while editing the home screen. Apps in a large folder open with one tap.
+- A menu for apps inside an open folder: touch and hold one for its shortcuts, Remove from Folder, App Info, or Remove App. Keep holding and drag to pull the app out of the folder. It used to leave the folder at once.
 - Glass panels with a light-catching edge
 - Icons that do not fit on a page, or no longer fit after a rotation, move to the next one. They used to disappear from the home screen.
 - The spoken notification reader is removed, because it needs a root helper

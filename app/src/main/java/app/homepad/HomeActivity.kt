@@ -18,6 +18,7 @@ import android.graphics.RectF
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.view.MotionEvent
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -76,6 +77,7 @@ class HomeActivity : Activity() {
         BadgeService.onChanged = repaint
         Glass.load(this) { wallpaperReady() }
         onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {
+            if ((overlay as? FolderView)?.closeMenu() == true) return@registerOnBackInvokedCallback
             if (overlay != null) closeOverlay() else home.goHome()
         }
         home.post { home.scroll = home.width.toFloat(); home.syncWidgets(); home.invalidate() }
@@ -179,6 +181,25 @@ class HomeActivity : Activity() {
                 home.syncWidgets()
             }
         }
+    }
+
+    private var carrying = false
+
+    /**
+     * An app dragged out of a folder: the touch began in the folder's view, which is about to be removed,
+     * so the rest of the gesture is handed to the home screen from here.
+     */
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (!home.carried) return super.dispatchTouchEvent(e)
+        if (!carrying) {
+            carrying = true
+            val c = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
+            super.dispatchTouchEvent(c)
+            c.recycle()
+        }
+        home.carry(e)
+        if (!home.carried) carrying = false
+        return true
     }
 
     /** An empty app list means the OS is withholding it, never that the owner has no apps. */
@@ -318,6 +339,7 @@ class HomeActivity : Activity() {
                 return
             }
             m.removed.add(it.key)
+            (m.pages + listOf(m.dock)).forEach { p -> p.forEach { f -> if (f is Item.Folder) f.apps.remove(it.key) } }
         }
         if (it is Item.Folder) m.pages.lastOrNull()?.let { last ->
             it.apps.forEach { k -> last.add(Item.App(k)) }
@@ -328,12 +350,14 @@ class HomeActivity : Activity() {
         }
         m.dock.remove(it)
         m.pages.forEach { p -> p.remove(it) }
+        // A folder left with one app turns back into that app.
+        if (it is Item.App) m.reconcile(Apps.map)
         home.reflow()
         persist()
     }
 
     fun takeOutOfFolder(f: Item.Folder, key: String) {
-        f.apps.remove(key)
+        if (!f.apps.remove(key)) return
         home.layoutModel.pages.lastOrNull()?.add(Item.App(key))
         home.layoutModel.reconcile(Apps.map)
         home.reflow()

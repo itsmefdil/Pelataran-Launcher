@@ -1318,6 +1318,40 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
         invalidate()
     }
 
+    /** An app pulled out of an open folder is under the finger; [carry] gets the touches until it is dropped. */
+    var carried = false
+        private set
+    private val at = IntArray(2)
+
+    /** [x] and [y] are on screen. The app gets a place beside its folder at once, so no drop can lose it. */
+    fun dragOut(f: Item.Folder, key: String, x: Float, y: Float) {
+        if (!f.apps.remove(key)) return
+        val it = Item.App(key)
+        val p = page.coerceIn(1, layoutModel.pages.size - 1)
+        val list = layoutModel.pages[p]
+        val i = list.indexOf(f)
+        list.add(if (i >= 0) i + 1 else list.size, it)
+        overflow(p)
+        reflow()
+        getLocationOnScreen(at)
+        startJiggle()
+        drag = it
+        dragInDock = false
+        dragX = x - at[0]
+        dragY = y - at[1]
+        carried = true
+        performHapticFeedback(HapticFeedbackConstants.DRAG_START)
+        invalidate()
+    }
+
+    fun carry(e: MotionEvent) {
+        getLocationOnScreen(at)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_MOVE -> dragMove(e.rawX - at[0], e.rawY - at[1])
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> drop()
+        }
+    }
+
     private fun removeFromAll(it: Item) {
         layoutModel.dock.remove(it)
         layoutModel.pages.forEach { p -> p.remove(it) }
@@ -1443,6 +1477,11 @@ class HomeView(private val act: HomeActivity) : ViewGroup(act) {
                     if (i >= 0) p[i] = Item.Folder("Folder", arrayListOf(t.key, it.key))
                 }
             }
+        }
+        if (carried) {
+            carried = false
+            // Only now, so the app could still go back: a folder left with one app turns into that app.
+            if (Apps.map.isNotEmpty()) layoutModel.reconcile(Apps.map)
         }
         reflow()
         act.persist()

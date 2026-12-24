@@ -23,6 +23,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.min
 
@@ -65,7 +66,9 @@ class IconGrid(
     private val home: HomeView,
     private val colsWanted: Int,
     private val onTap: (AppInfo, RectF) -> Unit,
-    private val onLong: ((AppInfo) -> Unit)? = null,
+    private val onLong: ((AppInfo, RectF) -> Unit)? = null,
+    /** The finger moved on after a long press; gets its position on screen. */
+    private val onDrag: ((AppInfo, Float, Float) -> Unit)? = null,
 ) : View(home.context) {
     var apps: List<AppInfo> = emptyList()
         set(v) { field = v; requestLayout(); invalidate() }
@@ -74,6 +77,11 @@ class IconGrid(
     private val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE; textSize = context.px(12f); textAlign = Paint.Align.CENTER
     }
+
+    private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop
+    private var held: AppInfo? = null
+    private var heldX = 0f
+    private var heldY = 0f
 
     private fun index(e: MotionEvent) = (e.y / cellH).toInt() * colsWanted + (e.x / (width / colsWanted.toFloat())).toInt()
 
@@ -92,11 +100,31 @@ class IconGrid(
     private val gd = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent) = true
         override fun onSingleTapUp(e: MotionEvent): Boolean { at(e)?.let { onTap(it, rectOf(index(e))) }; return true }
-        override fun onLongPress(e: MotionEvent) { at(e)?.let { onLong?.invoke(it) } }
+        override fun onLongPress(e: MotionEvent) {
+            val a = at(e) ?: return
+            val go = onLong ?: return
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            // Otherwise a finger still down would scroll the grid from under its menu.
+            parent?.requestDisallowInterceptTouchEvent(true)
+            held = a
+            heldX = e.rawX
+            heldY = e.rawY
+            go(a, rectOf(index(e)))
+        }
     })
 
     @SuppressLint("ClickableViewAccessibility")
-    override fun onTouchEvent(e: MotionEvent) = gd.onTouchEvent(e)
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        val a = held
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> held = null
+            MotionEvent.ACTION_MOVE -> if (a != null && abs(e.rawX - heldX) + abs(e.rawY - heldY) > slop * 2) {
+                held = null
+                onDrag?.invoke(a, e.rawX, e.rawY)
+            }
+        }
+        return gd.onTouchEvent(e)
+    }
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); home.grids += this }
     override fun onDetachedFromWindow() { home.grids -= this; super.onDetachedFromWindow() }
@@ -166,6 +194,26 @@ class FolderView(act: HomeActivity, folder: Item.Folder?, fixed: Pair<String, Li
     }
 
     private var entered = false
+    private var menu: MenuView? = null
+
+    /** The menu of an app in this folder lies over the open folder, so dismissing it leads back here. */
+    private fun openMenu(folder: Item.Folder, a: AppInfo, r: RectF) {
+        if (menu != null || act.overlay !== this) return
+        val m = MenuView(act, Item.App(a.key), r, folder) { closeMenu() }
+        menu = m
+        addView(m, LayoutParams(-1, -1))
+        m.alpha = 0f
+        m.animate().alpha(1f).setDuration(170).start()
+        Sfx.pop()
+    }
+
+    /** False when no menu was open. */
+    fun closeMenu(): Boolean {
+        val m = menu ?: return false
+        menu = null
+        m.animate().alpha(0f).setDuration(140).withEndAction { removeView(m) }.start()
+        return true
+    }
 
     override fun leave() {
         val p = panelView
@@ -204,9 +252,8 @@ class FolderView(act: HomeActivity, folder: Item.Folder?, fixed: Pair<String, Li
         val grid = IconGrid(act.home, cols, { a, r ->
             act.closeOverlay()
             act.launch(a, r)
-        }, { a ->
-            if (folder != null) { act.takeOutOfFolder(folder, a.key); act.closeOverlay() }
-        })
+        }, if (folder == null) null else { a, r -> openMenu(folder, a, r) },
+            if (folder == null) null else { a, x, y -> if (act.overlay === this) { act.closeOverlay(); act.home.dragOut(folder, a.key, x, y) } })
         grid.apps = apps
         val scroll = ScrollView(c).apply { addView(grid); isVerticalScrollBarEnabled = false }
         val panel = GlassPanel(c, c.px(38f), 0x38FFFFFF).apply {
@@ -231,6 +278,7 @@ const val G_EDIT = 1
 const val G_INFO = 2
 const val G_REMOVE = 3
 const val G_SIZE = 4
+const val G_OUT = 5
 
 /** The few line symbols the launcher needs, drawn as strokes so no icon font or bitmap ships. */
 class Glyph(private val kind: Int, color: Int, private val size: Float) : android.graphics.drawable.Drawable() {
@@ -273,6 +321,12 @@ class Glyph(private val kind: Int, color: Int, private val size: Float) : androi
                 c.drawRoundRect(cx - 8.5f * u, cy - 8.5f * u, cx + 8.5f * u, cy + 8.5f * u, 4f * u, 4f * u, p)
                 c.drawRoundRect(cx - 4.8f * u, cy + 0.4f * u, cx - 0.4f * u, cy + 4.8f * u, 1.4f * u, 1.4f * u, p)
             }
+            G_OUT -> {
+                c.drawRoundRect(cx - 8.5f * u, cy - 1.5f * u, cx + 8.5f * u, cy + 8.5f * u, 3.2f * u, 3.2f * u, p)
+                c.drawLine(cx, cy + 4f * u, cx, cy - 8.5f * u, p)
+                c.drawLine(cx, cy - 8.5f * u, cx - 3.2f * u, cy - 5.3f * u, p)
+                c.drawLine(cx, cy - 8.5f * u, cx + 3.2f * u, cy - 5.3f * u, p)
+            }
             G_REMOVE -> {
                 c.drawCircle(cx, cy, 8.6f * u, p)
                 c.drawLine(cx - 4f * u, cy, cx + 4f * u, cy, p)
@@ -285,7 +339,7 @@ class MenuRow(val text: String, val icon: android.graphics.drawable.Drawable?, v
 
 /** Context menu body: every row on one canvas, clipped to a rounded outline that also casts the shadow. */
 @SuppressLint("ViewConstructor")
-class MenuList(private val act: HomeActivity, private val rows: List<MenuRow>, private val dark: Boolean) : View(act) {
+class MenuList(act: HomeActivity, private val rows: List<MenuRow>, private val dark: Boolean, private val close: () -> Unit) : View(act) {
     private val rowH = context.px(46f)
     private val gapH = context.px(8f)
     private val r = RectF()
@@ -362,7 +416,7 @@ class MenuList(private val act: HomeActivity, private val rows: List<MenuRow>, p
                 val i = down
                 down = -1
                 invalidate()
-                if (i >= 0) { act.closeOverlay(); rows[i].go() }
+                if (i >= 0) { close(); rows[i].go() }
             }
             MotionEvent.ACTION_CANCEL -> { down = -1; invalidate() }
         }
@@ -370,15 +424,22 @@ class MenuList(private val act: HomeActivity, private val rows: List<MenuRow>, p
     }
 }
 
+/** Actions for [item], whose icon sits at [r]. With [folder] set, the item is an app inside that open folder. */
 @SuppressLint("ViewConstructor")
-class MenuView(act: HomeActivity, private val item: Item, private val r: RectF) : FrameLayout(act) {
+class MenuView(
+    act: HomeActivity,
+    private val item: Item,
+    private val r: RectF,
+    private val folder: Item.Folder? = null,
+    close: () -> Unit = { act.closeOverlay() },
+) : FrameLayout(act) {
     private val home = act.home
     private val full = RectF()
 
     init {
         setWillNotDraw(false)
         isClickable = true
-        setOnClickListener { act.closeOverlay() }
+        setOnClickListener { close() }
         val c = act
         val dark = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
             android.content.res.Configuration.UI_MODE_NIGHT_YES
@@ -390,11 +451,16 @@ class MenuView(act: HomeActivity, private val item: Item, private val r: RectF) 
         if (app != null) for (s in Apps.shortcuts(c, app)) {
             val icon = try { Apps.launcher(c).getShortcutIconDrawable(s, resources.displayMetrics.densityDpi) } catch (_: Exception) { null }
             rows.add(MenuRow(s.shortLabel?.toString() ?: "", icon, false, false) {
+                if (folder != null) act.closeOverlay()
                 try { Apps.launcher(c).startShortcut(s, null, null) } catch (_: Exception) {}
             })
         }
         val first = rows.size
-        rows.add(MenuRow("Edit Home Screen", Glyph(G_EDIT, ink, g), false, first > 0) { act.home.startJiggle() })
+        if (folder != null) rows.add(MenuRow("Remove from Folder", Glyph(G_OUT, ink, g), false, first > 0) {
+            act.closeOverlay()
+            act.takeOutOfFolder(folder, (item as Item.App).key)
+        })
+        else rows.add(MenuRow("Edit Home Screen", Glyph(G_EDIT, ink, g), false, first > 0) { act.home.startJiggle() })
         if (app != null) rows.add(MenuRow("App Info", Glyph(G_INFO, ink, g), false, false) { act.appInfoScreen(app) })
         if (item is Item.Folder && item !in home.layoutModel.dock) for ((name, sx, sy) in listOf(Triple("Small Folder", 1, 1), Triple("Large Folder", 2, 2), Triple("Wide Folder", 4, 2))) {
             if (item.sx != sx || item.sy != sy) rows.add(MenuRow(name, Glyph(G_SIZE, ink, g), false, false) { home.resizeFolder(item, sx, sy) })
@@ -402,7 +468,7 @@ class MenuView(act: HomeActivity, private val item: Item, private val r: RectF) 
         val gone = if (item is Item.Widget) "Remove Widget" else if (item is Item.Folder) "Ungroup Folder" else "Remove App"
         rows.add(MenuRow(gone, Glyph(G_REMOVE, red, g), true, false) { act.confirmRemove(item) })
 
-        val list = MenuList(act, rows, dark)
+        val list = MenuList(act, rows, dark, close)
         val w = c.px(260f).toInt()
         val h = list.total
         val sw = resources.displayMetrics.widthPixels
@@ -428,7 +494,14 @@ class MenuView(act: HomeActivity, private val item: Item, private val r: RectF) 
     override fun onDraw(c: Canvas) {
         full.set(0f, 0f, width.toFloat(), height.toFloat())
         Glass.draw(c, full, 0f, 0x2E000000, 150, border = false)
-        if (item !is Item.Widget) home.drawLifted(c, item, r)
+        val app = if (folder != null) (item as? Item.App)?.let { Apps.map[it.key] } else null
+        if (app != null) {
+            // Icons in a folder are smaller than those on the home screen.
+            val s = c.save()
+            c.scale(1.08f, 1.08f, r.centerX(), r.centerY())
+            home.drawIcon(c, app, r.left, r.top, r.width())
+            c.restoreToCount(s)
+        } else if (item !is Item.Widget) home.drawLifted(c, item, r)
     }
 }
 
